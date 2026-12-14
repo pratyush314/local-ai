@@ -39,7 +39,12 @@ export default function ProjectDetailPage() {
 		isLoading: isConversationsLoading,
 		error: conversationsError,
 		refresh: refreshConversations,
-	} = useConversations({ projectId });
+	} = useConversations({
+		scope: {
+			type: 'project',
+			projectId,
+		},
+	});
 
 	const updateConversationUrl = useCallback((conversationId: string | null) => {
 		const params = new URLSearchParams(window.location.search);

@@ -1,7 +1,8 @@
 import {
-	ConversationMessages,
+	type ConversationMessages,
 	conversationMessagesSchema,
 } from '@local-ai/contracts/chat';
+
 import {
 	conversationSchema,
 	conversationsSchema,
@@ -12,6 +13,8 @@ import {
 
 import { API_ENDPOINTS } from '@/constants/api-constants';
 import { apiClient } from '@/lib/api/apiClient';
+
+import type { ConversationScope } from '../types/conversation.types';
 
 export function getConversationMessages(
 	conversationId: string,
@@ -31,12 +34,12 @@ export function getConversations(): Promise<Conversations> {
 	});
 }
 
-export function getConversation(conversationId: string): Promise<Conversation> {
-	return apiClient({
-		path: API_ENDPOINTS.CONVERSATIONS.BY_ID(conversationId),
-		method: 'GET',
-		responseSchema: conversationSchema,
-	});
+export async function getGlobalConversations(): Promise<Conversations> {
+	const conversations = await getConversations();
+
+	return conversations.filter(
+		(conversation) => conversation.projectId === null,
+	);
 }
 
 export function getProjectConversations(
@@ -46,6 +49,26 @@ export function getProjectConversations(
 		path: API_ENDPOINTS.CONVERSATIONS.BY_PROJECT(projectId),
 		method: 'GET',
 		responseSchema: conversationsSchema,
+	});
+}
+
+export function getScopedConversations(
+	scope: ConversationScope,
+): Promise<Conversations> {
+	switch (scope.type) {
+		case 'global':
+			return getGlobalConversations();
+
+		case 'project':
+			return getProjectConversations(scope.projectId);
+	}
+}
+
+export function getConversation(conversationId: string): Promise<Conversation> {
+	return apiClient({
+		path: API_ENDPOINTS.CONVERSATIONS.BY_ID(conversationId),
+		method: 'GET',
+		responseSchema: conversationSchema,
 	});
 }
 

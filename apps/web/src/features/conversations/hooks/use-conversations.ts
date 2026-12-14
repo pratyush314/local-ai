@@ -4,43 +4,54 @@ import { useCallback, useEffect, useState } from 'react';
 
 import {
 	deleteConversation,
-	getConversations,
-	getProjectConversations,
+	getScopedConversations,
 } from '../lib/conversation-api';
-import type { Conversation } from '../types/conversation.types';
+
+import type {
+	Conversation,
+	ConversationScope,
+} from '../types/conversation.types';
 
 interface UseConversationsOptions {
+	scope: ConversationScope;
 	refreshVersion?: number;
-	projectId?: string;
 }
 
 export function useConversations({
-	projectId,
-	refreshVersion,
-}: UseConversationsOptions = {}) {
+	scope,
+	refreshVersion = 0,
+}: UseConversationsOptions) {
 	const [conversations, setConversations] = useState<Conversation[]>([]);
 	const [isLoading, setIsLoading] = useState(true);
 	const [isDeleting, setIsDeleting] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 
+	const scopeType = scope.type;
+
+	const projectId = scope.type === 'project' ? scope.projectId : null;
+
 	const loadConversations = useCallback(async () => {
 		try {
 			setError(null);
 
-			const data = projectId
-				? await getProjectConversations(projectId)
-				: await getConversations();
+			const conversationScope: ConversationScope =
+				scopeType === 'project' && projectId !== null
+					? { type: 'project', projectId }
+					: { type: 'global' };
+
+			const data = await getScopedConversations(conversationScope);
 
 			setConversations(data);
 		} catch (err) {
 			console.error('Failed to load conversations:', err);
+
 			setError(
 				err instanceof Error ? err.message : 'Failed to load conversations',
 			);
 		} finally {
 			setIsLoading(false);
 		}
-	}, [projectId]);
+	}, [scopeType, projectId]);
 
 	const removeConversation = useCallback(async (conversationId: string) => {
 		try {
@@ -52,16 +63,14 @@ export function useConversations({
 			setConversations((current) =>
 				current.filter((conversation) => conversation.id !== conversationId),
 			);
-		} catch (error) {
-			console.error('Failed to delete conversation:', error);
+		} catch (err) {
+			console.error('Failed to delete conversation:', err);
 
 			setError(
-				error instanceof Error
-					? error.message
-					: 'Failed to delete conversation',
+				err instanceof Error ? err.message : 'Failed to delete conversation',
 			);
 
-			throw error;
+			throw err;
 		} finally {
 			setIsDeleting(false);
 		}
