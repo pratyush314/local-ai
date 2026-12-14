@@ -25,7 +25,10 @@ export function ConversationSidebar({
 	onDeleteConversation,
 }: ConversationSidebarProps) {
 	const { conversations, isLoading, error, removeConversation } =
-		useConversations({ refreshVersion });
+		useConversations({
+			scope: { type: 'global' },
+			refreshVersion,
+		});
 
 	const {
 		projects,
