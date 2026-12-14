@@ -13,6 +13,7 @@ import { getWorkspaceDirectories } from '@/features/projects/lib/workspace-api';
 import { ChatContent } from '@/features/chat/components/chats/chat-content';
 import { useChat } from '@/features/chat/hooks/use-chat';
 import { useConversations } from '@/features/conversations/hooks/use-conversations';
+import { useInvalidateConversations } from '@/features/conversations/hooks/use-invalidate-conversations';
 
 export default function ProjectDetailPage() {
 	const { projectId } = useParams<{ projectId: string }>();
@@ -37,6 +38,8 @@ export default function ProjectDetailPage() {
 	const {
 		conversations,
 		isLoading: isConversationsLoading,
+		isFetching: isConversationsFetching,
+		isSuccess: isConversationsSuccess,
 		error: conversationsError,
 		refresh: refreshConversations,
 	} = useConversations({
@@ -44,6 +47,11 @@ export default function ProjectDetailPage() {
 			type: 'project',
 			projectId,
 		},
+	});
+
+	const invalidateConversations = useInvalidateConversations({
+		type: 'project',
+		projectId,
 	});
 
 	const updateConversationUrl = useCallback((conversationId: string | null) => {
@@ -74,41 +82,17 @@ export default function ProjectDetailPage() {
 		activeConversationIdFn();
 	}, [searchParams]);
 
-	useEffect(() => {
-		if (isConversationsLoading || conversationsError) {
-			return;
-		}
-		const setConversationUrlToNull = () => {
-			updateConversationUrl(null);
-		};
-
-		if (
-			activeConversationId &&
-			!conversations.some(
-				(conversation) => conversation.id === activeConversationId,
-			)
-		) {
-			setConversationUrlToNull();
-		}
-	}, [
-		activeConversationId,
-		conversations,
-		isConversationsLoading,
-		conversationsError,
-		updateConversationUrl,
-	]);
-
 	const handleConversationChange = useCallback(
 		(conversationId: string) => {
 			updateConversationUrl(conversationId);
-			void refreshConversations();
+			void invalidateConversations();
 		},
-		[updateConversationUrl, refreshConversations],
+		[updateConversationUrl, invalidateConversations],
 	);
 
 	const handleConversationUpdated = useCallback(() => {
-		void refreshConversations();
-	}, [refreshConversations]);
+		void invalidateConversations();
+	}, [invalidateConversations]);
 
 	const {
 		messages,
@@ -128,13 +112,28 @@ export default function ProjectDetailPage() {
 		projectId,
 	});
 
-	const handleNewChat = useCallback(() => {
-		if (isGenerating) {
+	useEffect(() => {
+		if (!isConversationsSuccess || isConversationsFetching || isGenerating) {
 			return;
 		}
 
-		updateConversationUrl(null);
-	}, [isGenerating, updateConversationUrl]);
+		if (
+			activeConversationId &&
+			!conversations.some(
+				(conversation) => conversation.id === activeConversationId,
+			)
+		) {
+			// eslint-disable-next-line react-hooks/set-state-in-effect
+			updateConversationUrl(null);
+		}
+	}, [
+		activeConversationId,
+		conversations,
+		isConversationsSuccess,
+		isConversationsFetching,
+		isGenerating,
+		updateConversationUrl,
+	]);
 
 	const handleSelectConversation = useCallback(
 		(conversationId: string) => {

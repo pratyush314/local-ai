@@ -11,15 +11,16 @@ import { useProjectsContext } from '@/features/projects/providers/projects-provi
 
 interface ConversationSidebarProps {
 	activeConversationId?: string | null;
-	refreshVersion?: number;
+
 	onSelectConversation?: (conversationId: string) => void;
+
 	onNewChat?: () => void;
+
 	onDeleteConversation?: (conversationId: string) => void;
 }
 
 export function ConversationSidebar({
 	activeConversationId = null,
-	refreshVersion = 0,
 	onSelectConversation,
 	onNewChat,
 	onDeleteConversation,
@@ -27,7 +28,6 @@ export function ConversationSidebar({
 	const { conversations, isLoading, error, removeConversation } =
 		useConversations({
 			scope: { type: 'global' },
-			refreshVersion,
 		});
 
 	const {

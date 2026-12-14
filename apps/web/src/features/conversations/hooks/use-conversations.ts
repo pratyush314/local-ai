@@ -1,11 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
 
 import { useDeleteConversationMutation } from '../queries/conversation.mutations';
-
 import { conversationQueries } from '../queries/conversation.queries';
 
 import type {
@@ -15,19 +14,16 @@ import type {
 
 interface UseConversationsOptions {
 	scope: ConversationScope;
-	refreshVersion?: number;
 }
 
 const EMPTY_CONVERSATIONS: Conversation[] = [];
 
-export function useConversations({
-	scope,
-	refreshVersion = 0,
-}: UseConversationsOptions) {
+export function useConversations({ scope }: UseConversationsOptions) {
 	const {
 		data,
 		isLoading,
 		isFetching,
+		isSuccess,
 		error: queryError,
 		refetch,
 	} = useQuery(conversationQueries.list(scope));
@@ -37,8 +33,6 @@ export function useConversations({
 		isPending: isDeleting,
 		error: mutationError,
 	} = useDeleteConversationMutation();
-
-	const previousRefreshVersion = useRef(refreshVersion);
 
 	const refresh = useCallback(async () => {
 		await refetch();
@@ -51,20 +45,12 @@ export function useConversations({
 		[deleteConversation],
 	);
 
-	useEffect(() => {
-		if (previousRefreshVersion.current === refreshVersion) {
-			return;
-		}
-
-		previousRefreshVersion.current = refreshVersion;
-
-		void refresh();
-	}, [refreshVersion, refresh]);
-
 	return {
 		conversations: data ?? EMPTY_CONVERSATIONS,
+
 		isLoading,
 		isFetching,
+		isSuccess,
 		isDeleting,
 
 		error: queryError?.message ?? null,

@@ -11,19 +11,22 @@ import {
 
 interface AppShellContextValue {
 	activeConversationId: string | null;
-	refreshVersion: number;
+
 	selectConversation: (conversationId: string) => void;
+
 	startNewChat: () => void;
-	markConversationsChanged: () => void;
 }
 
 const AppShellContext = createContext<AppShellContextValue | null>(null);
 
-export function AppShellProvider({ children }: { children: ReactNode }) {
+interface AppShellProviderProps {
+	children: ReactNode;
+}
+
+export function AppShellProvider({ children }: AppShellProviderProps) {
 	const [activeConversationId, setActiveConversationId] = useState<
 		string | null
 	>(null);
-	const [refreshVersion, setRefreshVersion] = useState(0);
 
 	const selectConversation = useCallback((conversationId: string) => {
 		setActiveConversationId(conversationId);
@@ -33,25 +36,13 @@ export function AppShellProvider({ children }: { children: ReactNode }) {
 		setActiveConversationId(null);
 	}, []);
 
-	const markConversationsChanged = useCallback(() => {
-		setRefreshVersion((version) => version + 1);
-	}, []);
-
 	const value = useMemo(
 		() => ({
 			activeConversationId,
-			refreshVersion,
 			selectConversation,
 			startNewChat,
-			markConversationsChanged,
 		}),
-		[
-			activeConversationId,
-			refreshVersion,
-			selectConversation,
-			startNewChat,
-			markConversationsChanged,
-		],
+		[activeConversationId, selectConversation, startNewChat],
 	);
 
 	return (
