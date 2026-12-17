@@ -3,16 +3,12 @@
 import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
-
-import type { WorkspaceDirectory } from '@local-ai/contracts/workspace';
-
-import { useProject } from '@/features/projects/hooks/use-project';
-import { getWorkspaceDirectories } from '@/features/projects/lib/workspace-api';
-
 import { ChatContent } from '@/features/chat/components/chats/chat-content';
 import { useChat } from '@/features/chat/hooks/use-chat';
 import { useConversations } from '@/features/conversations/hooks/use-conversations';
 import { useInvalidateConversations } from '@/features/conversations/hooks/use-invalidate-conversations';
+import { useProject } from '@/features/projects/hooks/use-project';
+import { useWorkspaceDirectories } from '@/features/projects/hooks/use-workspace-directories';
 
 export default function ProjectDetailPage() {
 	const { projectId } = useParams<{ projectId: string }>();
@@ -22,12 +18,17 @@ export default function ProjectDetailPage() {
 		error: projectError,
 		refreshProject,
 	} = useProject(projectId);
+	const {
+		directories,
 
-	const [directories, setDirectories] = useState<WorkspaceDirectory[]>([]);
+		isLoading: isDirectoriesLoading,
 
-	const [isDirectoriesLoading, setIsDirectoriesLoading] = useState(true);
+		isFetching: isDirectoriesFetching,
 
-	const [directoriesError, setDirectoriesError] = useState<string | null>(null);
+		error: directoriesError,
+
+		refreshDirectories,
+	} = useWorkspaceDirectories(projectId);
 
 	const searchParams = useSearchParams();
 
@@ -148,32 +149,6 @@ export default function ProjectDetailPage() {
 		[activeConversationId, isGenerating, updateConversationUrl],
 	);
 
-	const loadDirectories = useCallback(async () => {
-		setIsDirectoriesLoading(true);
-		setDirectoriesError(null);
-
-		try {
-			const result = await getWorkspaceDirectories(projectId);
-			setDirectories(result);
-		} catch (error) {
-			setDirectoriesError(
-				error instanceof Error
-					? error.message
-					: 'Failed to load workspace directories.',
-			);
-		} finally {
-			setIsDirectoriesLoading(false);
-		}
-	}, [projectId]);
-
-	useEffect(() => {
-		const loadWorkspaceDirectories = () => {
-			void loadDirectories();
-		};
-
-		loadWorkspaceDirectories();
-	}, [loadDirectories]);
-
 	if (isProjectLoading) {
 		return (
 			<main className="mx-auto w-full max-w-5xl p-6 md:p-8">
@@ -241,11 +216,11 @@ export default function ProjectDetailPage() {
 
 					<button
 						type="button"
-						onClick={() => void loadDirectories()}
-						disabled={isDirectoriesLoading}
+						onClick={() => void refreshDirectories()}
+						disabled={isDirectoriesFetching}
 						className="rounded-lg border border-border px-3 py-2 text-sm hover:bg-muted disabled:opacity-50"
 					>
-						{isDirectoriesLoading ? 'Refreshing...' : 'Refresh'}
+						{isDirectoriesFetching ? 'Refreshing...' : 'Refresh'}
 					</button>
 				</div>
 
@@ -258,7 +233,7 @@ export default function ProjectDetailPage() {
 
 						<button
 							type="button"
-							onClick={() => void loadDirectories()}
+							onClick={() => void refreshDirectories()}
 							className="mt-3 text-sm font-medium underline"
 						>
 							Retry

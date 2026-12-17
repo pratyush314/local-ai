@@ -21,6 +21,7 @@ import {
 import { conversationKeys } from '@/features/conversations/queries/conversation.keys';
 
 import { projectKeys } from './project.keys';
+import { workspaceKeys } from './workspace.keys';
 
 interface UpdateProjectVariables {
 	projectId: string;
@@ -111,6 +112,16 @@ export function useDeleteProjectMutation() {
 
 			queryClient.removeQueries({
 				queryKey: projectKeys.detail(projectId),
+			});
+
+			await queryClient.cancelQueries({
+				queryKey: workspaceKeys.byProject(projectId),
+				exact: true,
+			});
+
+			queryClient.removeQueries({
+				queryKey: workspaceKeys.byProject(projectId),
+				exact: true,
 			});
 
 			await Promise.all([

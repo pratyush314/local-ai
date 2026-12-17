@@ -3,44 +3,11 @@
 import { useState } from 'react';
 
 import type { Project } from '@local-ai/contracts/project';
-import type {
-	WorkspaceContentIndexResult,
-	WorkspaceScanResult,
-} from '@local-ai/contracts/workspace';
 
 import { useProjectsContext } from '../providers/projects-provider';
-import {
-	createWorkspaceDirectory,
-	scanWorkspaceDirectory,
-	indexWorkspaceDirectory,
-} from '../lib/workspace-api';
-
+import { useWorkspaceSetup } from '../hooks/use-workspace-setup';
 import { CreateProjectDialog } from './create-project-dialog';
 import { ProjectCard } from './project-card';
-
-interface PendingWorkspaceSetup {
-	projectId: string;
-	projectName: string;
-	folderPath: string;
-	workspaceDirectoryId?: string;
-}
-
-interface WorkspaceSetupResult {
-	scan: WorkspaceScanResult;
-	indexing: WorkspaceContentIndexResult;
-}
-
-type WorkspaceSetupStage =
-	| 'idle'
-	| 'registering'
-	| 'scanning'
-	| 'indexing'
-	| 'completed';
-
-function getFolderName(path: string): string {
-	const segments = path.split(/[\\/]/).filter(Boolean);
-	return segments.at(-1) ?? 'Workspace';
-}
 
 export function ProjectList() {
 	const {
@@ -58,92 +25,16 @@ export function ProjectList() {
 
 	const [createDialogOpen, setCreateDialogOpen] = useState(false);
 
-	const [pendingSetup, setPendingSetup] =
-		useState<PendingWorkspaceSetup | null>(null);
-
-	const [setupError, setSetupError] = useState<string | null>(null);
-
-	const [setupStage, setSetupStage] = useState<WorkspaceSetupStage>('idle');
-
-	const [setupResult, setSetupResult] = useState<WorkspaceSetupResult | null>(
-		null,
-	);
-
-	const [isSettingUpWorkspace, setIsSettingUpWorkspace] = useState(false);
-
-	async function runWorkspaceIndexing(
-		workspaceDirectoryId: string,
-	): Promise<void> {
-		setIsSettingUpWorkspace(true);
-		setSetupError(null);
-		setSetupResult(null);
-
-		try {
-			setSetupStage('scanning');
-
-			const scan = await scanWorkspaceDirectory(workspaceDirectoryId);
-
-			setSetupStage('indexing');
-
-			const indexing = await indexWorkspaceDirectory(workspaceDirectoryId);
-
-			setSetupResult({ scan, indexing });
-			setPendingSetup(null);
-			setSetupStage('completed');
-		} catch (error) {
-			setSetupError(
-				error instanceof Error
-					? error.message
-					: 'Workspace scanning or indexing failed.',
-			);
-		} finally {
-			setIsSettingUpWorkspace(false);
-		}
-	}
-
-	async function registerFolder(
-		projectId: string,
-		projectName: string,
-		folderPath: string,
-	): Promise<void> {
-		setIsSettingUpWorkspace(true);
-		setSetupError(null);
-		setSetupResult(null);
-		setSetupStage('registering');
-
-		try {
-			const directory = await createWorkspaceDirectory(projectId, {
-				name: getFolderName(folderPath) || projectName,
-				path: folderPath,
-			});
-
-			// Save the ID immediately. If scanning or indexing fails,
-			// retries can reuse this registration instead of creating another.
-			setPendingSetup({
-				projectId,
-				projectName,
-				folderPath,
-				workspaceDirectoryId: directory.id,
-			});
-
-			await runWorkspaceIndexing(directory.id);
-		} catch (error) {
-			// Registration failed, so there is no directory ID to reuse yet.
-			setPendingSetup({
-				projectId,
-				projectName,
-				folderPath,
-			});
-
-			setSetupError(
-				error instanceof Error
-					? error.message
-					: 'The project was created, but its folder could not be registered.',
-			);
-		} finally {
-			setIsSettingUpWorkspace(false);
-		}
-	}
+	const {
+		pendingSetup,
+		setupError,
+		setupResult,
+		setupStageLabel,
+		isSettingUpWorkspace,
+		registerFolder,
+		retrySetup,
+		clearSetupForProject,
+	} = useWorkspaceSetup();
 
 	async function handleCreate(
 		name: string,
@@ -154,27 +45,6 @@ export function ProjectList() {
 		if (folderPath) {
 			await registerFolder(project.id, project.name, folderPath);
 		}
-	}
-
-	async function handleRetrySetup(): Promise<void> {
-		if (!pendingSetup || isSettingUpWorkspace) {
-			return;
-		}
-
-		const directoryId = pendingSetup.workspaceDirectoryId;
-
-		if (directoryId) {
-			// Registration already succeeded. Retry scan and indexing.
-			await runWorkspaceIndexing(directoryId);
-			return;
-		}
-
-		// Registration itself failed. Retry registration first.
-		await registerFolder(
-			pendingSetup.projectId,
-			pendingSetup.projectName,
-			pendingSetup.folderPath,
-		);
 	}
 
 	async function handleRename(project: Project) {
@@ -188,6 +58,10 @@ export function ProjectList() {
 	}
 
 	async function handleDelete(project: Project) {
+		if (isSettingUpWorkspace) {
+			return;
+		}
+
 		const confirmed = window.confirm(
 			`Delete project "${project.name}"? This cannot be undone.`,
 		);
@@ -198,20 +72,8 @@ export function ProjectList() {
 
 		await deleteProject(project.id);
 
-		if (pendingSetup?.projectId === project.id) {
-			setPendingSetup(null);
-			setSetupError(null);
-			setSetupStage('idle');
-		}
+		clearSetupForProject(project.id);
 	}
-
-	const setupStageLabel = {
-		idle: '',
-		registering: 'Registering folder...',
-		scanning: 'Scanning workspace files...',
-		indexing: 'Indexing workspace content...',
-		completed: 'Workspace indexed successfully.',
-	}[setupStage];
 
 	return (
 		<section className="space-y-5">
@@ -224,6 +86,7 @@ export function ProjectList() {
 				</div>
 
 				<button
+					disabled={isCreating || isSettingUpWorkspace}
 					type="button"
 					onClick={() => setCreateDialogOpen(true)}
 					className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"
@@ -270,7 +133,7 @@ export function ProjectList() {
 
 					<button
 						type="button"
-						onClick={() => void handleRetrySetup()}
+						onClick={async () => await retrySetup()}
 						disabled={isSettingUpWorkspace}
 						className="font-medium underline disabled:opacity-50"
 					>
