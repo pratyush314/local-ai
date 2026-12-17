@@ -7,7 +7,7 @@ import { useConversations } from '../hooks/use-conversations';
 import { groupConversations } from '../utils/conversation-grouping';
 import { NewChatButton } from './new-chat-button';
 import { ConversationGroup } from './conversations-group';
-import { useProjectsContext } from '@/features/projects/providers/projects-provider';
+import { useProjects } from '@/features/projects/hooks/use-projects';
 
 interface ConversationSidebarProps {
 	activeConversationId?: string | null;
@@ -34,7 +34,7 @@ export function ConversationSidebar({
 		projects,
 		isLoading: isLoadingProjects,
 		error: projectsError,
-	} = useProjectsContext();
+	} = useProjects();
 
 	const groups = useMemo(
 		() => groupConversations(conversations),

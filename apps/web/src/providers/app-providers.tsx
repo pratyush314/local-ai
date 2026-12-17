@@ -2,8 +2,6 @@
 
 import type { ReactNode } from 'react';
 
-import { ProjectsProvider } from '@/features/projects/providers/projects-provider';
-
 import { QueryProvider } from './query-provider';
 import { ThemeProvider } from './theme-provider';
 
@@ -19,9 +17,7 @@ export function AppProviders({ children }: AppProvidersProps) {
 			enableSystem={false}
 			disableTransitionOnChange
 		>
-			<QueryProvider>
-				<ProjectsProvider>{children}</ProjectsProvider>
-			</QueryProvider>
+			<QueryProvider>{children}</QueryProvider>
 		</ThemeProvider>
 	);
 }

@@ -4,24 +4,23 @@ import { useState } from 'react';
 
 import type { Project } from '@local-ai/contracts/project';
 
-import { useProjectsContext } from '../providers/projects-provider';
+import { useProjects } from '../hooks/use-projects';
+import { useProjectActions } from '../hooks/use-project-actions';
 import { useWorkspaceSetup } from '../hooks/use-workspace-setup';
 import { CreateProjectDialog } from './create-project-dialog';
 import { ProjectCard } from './project-card';
 
 export function ProjectList() {
+	const { projects, isLoading, error, refreshProjects } = useProjects();
+
 	const {
-		projects,
-		isLoading,
-		error,
 		isCreating,
 		isUpdating,
 		isDeleting,
-		refreshProjects,
 		createProject,
 		updateProject,
 		deleteProject,
-	} = useProjectsContext();
+	} = useProjectActions();
 
 	const [createDialogOpen, setCreateDialogOpen] = useState(false);
 
