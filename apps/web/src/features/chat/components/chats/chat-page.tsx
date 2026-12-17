@@ -2,21 +2,33 @@
 
 import { useCallback, useEffect } from 'react';
 
-import { useAppShell } from '@/components/layout/app-shell-context';
 import { MobileSidebar } from '@/components/layout/mobile-sidebar';
+
+import { useInvalidateConversations } from '@/features/conversations/hooks/use-invalidate-conversations';
 
 import { useChat } from '../../hooks/use-chat';
 import { useChatRouting } from '../../hooks/use-chat-routing';
+
 import { ChatContent } from './chat-content';
 
 export function ChatPage() {
 	const { conversationId, handleConversationChange } = useChatRouting();
 
-	const { markConversationsChanged } = useAppShell();
+	const invalidateConversations = useInvalidateConversations({
+		type: 'global',
+	});
 
 	const handleConversationUpdated = useCallback(() => {
-		markConversationsChanged();
-	}, [markConversationsChanged]);
+		void invalidateConversations();
+	}, [invalidateConversations]);
+
+	const handleConversationCreated = useCallback(
+		(conversationId: string) => {
+			handleConversationChange(conversationId);
+			void invalidateConversations();
+		},
+		[handleConversationChange, invalidateConversations],
+	);
 
 	const {
 		messages,
@@ -31,12 +43,13 @@ export function ChatPage() {
 		regenerateMessage,
 	} = useChat({
 		conversationId,
-		onConversationChange: handleConversationChange,
+		onConversationChange: handleConversationCreated,
 		onConversationUpdated: handleConversationUpdated,
 	});
 
 	useEffect(() => {
 		const pageTitle = title.trim() || 'Local AI';
+
 		document.title = `${pageTitle} | Local AI`;
 	}, [title]);
 

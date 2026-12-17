@@ -17,19 +17,24 @@ import type {
 
 const projectListSchema = z.array(projectSchema);
 
-export async function getProjects(): Promise<Project[]> {
+export async function getProjects(signal?: AbortSignal): Promise<Project[]> {
 	return apiClient({
 		path: API_ENDPOINTS.PROJECTS.LIST,
 		method: 'GET',
 		responseSchema: projectListSchema,
+		signal,
 	});
 }
 
-export async function getProject(projectId: string): Promise<Project> {
+export async function getProject(
+	projectId: string,
+	signal?: AbortSignal,
+): Promise<Project> {
 	return apiClient({
 		path: API_ENDPOINTS.PROJECTS.BY_ID(projectId),
 		method: 'GET',
 		responseSchema: projectSchema,
+		signal,
 	});
 }
 

@@ -3,28 +3,32 @@
 import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
-
-import type { Project } from '@local-ai/contracts/project';
-import type { WorkspaceDirectory } from '@local-ai/contracts/workspace';
-
-import { getProject } from '@/features/projects/lib/project-api';
-import { getWorkspaceDirectories } from '@/features/projects/lib/workspace-api';
-
 import { ChatContent } from '@/features/chat/components/chats/chat-content';
 import { useChat } from '@/features/chat/hooks/use-chat';
 import { useConversations } from '@/features/conversations/hooks/use-conversations';
+import { useInvalidateConversations } from '@/features/conversations/hooks/use-invalidate-conversations';
+import { useProject } from '@/features/projects/hooks/use-project';
+import { useWorkspaceDirectories } from '@/features/projects/hooks/use-workspace-directories';
 
 export default function ProjectDetailPage() {
 	const { projectId } = useParams<{ projectId: string }>();
+	const {
+		project,
+		isLoading: isProjectLoading,
+		error: projectError,
+		refreshProject,
+	} = useProject(projectId);
+	const {
+		directories,
 
-	const [project, setProject] = useState<Project | null>(null);
-	const [directories, setDirectories] = useState<WorkspaceDirectory[]>([]);
+		isLoading: isDirectoriesLoading,
 
-	const [isProjectLoading, setIsProjectLoading] = useState(true);
-	const [isDirectoriesLoading, setIsDirectoriesLoading] = useState(true);
+		isFetching: isDirectoriesFetching,
 
-	const [projectError, setProjectError] = useState<string | null>(null);
-	const [directoriesError, setDirectoriesError] = useState<string | null>(null);
+		error: directoriesError,
+
+		refreshDirectories,
+	} = useWorkspaceDirectories(projectId);
 
 	const searchParams = useSearchParams();
 
@@ -37,6 +41,8 @@ export default function ProjectDetailPage() {
 	const {
 		conversations,
 		isLoading: isConversationsLoading,
+		isFetching: isConversationsFetching,
+		isSuccess: isConversationsSuccess,
 		error: conversationsError,
 		refresh: refreshConversations,
 	} = useConversations({
@@ -44,6 +50,11 @@ export default function ProjectDetailPage() {
 			type: 'project',
 			projectId,
 		},
+	});
+
+	const invalidateConversations = useInvalidateConversations({
+		type: 'project',
+		projectId,
 	});
 
 	const updateConversationUrl = useCallback((conversationId: string | null) => {
@@ -74,41 +85,17 @@ export default function ProjectDetailPage() {
 		activeConversationIdFn();
 	}, [searchParams]);
 
-	useEffect(() => {
-		if (isConversationsLoading || conversationsError) {
-			return;
-		}
-		const setConversationUrlToNull = () => {
-			updateConversationUrl(null);
-		};
-
-		if (
-			activeConversationId &&
-			!conversations.some(
-				(conversation) => conversation.id === activeConversationId,
-			)
-		) {
-			setConversationUrlToNull();
-		}
-	}, [
-		activeConversationId,
-		conversations,
-		isConversationsLoading,
-		conversationsError,
-		updateConversationUrl,
-	]);
-
 	const handleConversationChange = useCallback(
 		(conversationId: string) => {
 			updateConversationUrl(conversationId);
-			void refreshConversations();
+			void invalidateConversations();
 		},
-		[updateConversationUrl, refreshConversations],
+		[updateConversationUrl, invalidateConversations],
 	);
 
 	const handleConversationUpdated = useCallback(() => {
-		void refreshConversations();
-	}, [refreshConversations]);
+		void invalidateConversations();
+	}, [invalidateConversations]);
 
 	const {
 		messages,
@@ -128,13 +115,28 @@ export default function ProjectDetailPage() {
 		projectId,
 	});
 
-	const handleNewChat = useCallback(() => {
-		if (isGenerating) {
+	useEffect(() => {
+		if (!isConversationsSuccess || isConversationsFetching || isGenerating) {
 			return;
 		}
 
-		updateConversationUrl(null);
-	}, [isGenerating, updateConversationUrl]);
+		if (
+			activeConversationId &&
+			!conversations.some(
+				(conversation) => conversation.id === activeConversationId,
+			)
+		) {
+			// eslint-disable-next-line react-hooks/set-state-in-effect
+			updateConversationUrl(null);
+		}
+	}, [
+		activeConversationId,
+		conversations,
+		isConversationsSuccess,
+		isConversationsFetching,
+		isGenerating,
+		updateConversationUrl,
+	]);
 
 	const handleSelectConversation = useCallback(
 		(conversationId: string) => {
@@ -146,48 +148,6 @@ export default function ProjectDetailPage() {
 		},
 		[activeConversationId, isGenerating, updateConversationUrl],
 	);
-
-	const loadProject = useCallback(async () => {
-		setIsProjectLoading(true);
-		setProjectError(null);
-
-		try {
-			const result = await getProject(projectId);
-			setProject(result);
-		} catch (error) {
-			setProjectError(
-				error instanceof Error ? error.message : 'Failed to load project.',
-			);
-		} finally {
-			setIsProjectLoading(false);
-		}
-	}, [projectId]);
-
-	const loadDirectories = useCallback(async () => {
-		setIsDirectoriesLoading(true);
-		setDirectoriesError(null);
-
-		try {
-			const result = await getWorkspaceDirectories(projectId);
-			setDirectories(result);
-		} catch (error) {
-			setDirectoriesError(
-				error instanceof Error
-					? error.message
-					: 'Failed to load workspace directories.',
-			);
-		} finally {
-			setIsDirectoriesLoading(false);
-		}
-	}, [projectId]);
-
-	useEffect(() => {
-		const loadProjectsAndDirectories = () => {
-			void loadProject();
-			void loadDirectories();
-		};
-		loadProjectsAndDirectories();
-	}, [loadProject, loadDirectories]);
 
 	if (isProjectLoading) {
 		return (
@@ -217,7 +177,7 @@ export default function ProjectDetailPage() {
 
 					<button
 						type="button"
-						onClick={() => void loadProject()}
+						onClick={() => void refreshProject()}
 						className="mt-3 text-sm font-medium underline"
 					>
 						Retry
@@ -256,11 +216,11 @@ export default function ProjectDetailPage() {
 
 					<button
 						type="button"
-						onClick={() => void loadDirectories()}
-						disabled={isDirectoriesLoading}
+						onClick={() => void refreshDirectories()}
+						disabled={isDirectoriesFetching}
 						className="rounded-lg border border-border px-3 py-2 text-sm hover:bg-muted disabled:opacity-50"
 					>
-						{isDirectoriesLoading ? 'Refreshing...' : 'Refresh'}
+						{isDirectoriesFetching ? 'Refreshing...' : 'Refresh'}
 					</button>
 				</div>
 
@@ -273,7 +233,7 @@ export default function ProjectDetailPage() {
 
 						<button
 							type="button"
-							onClick={() => void loadDirectories()}
+							onClick={() => void refreshDirectories()}
 							className="mt-3 text-sm font-medium underline"
 						>
 							Retry

@@ -30,11 +30,13 @@ export async function createWorkspaceDirectory(
 
 export async function getWorkspaceDirectories(
 	projectId: string,
+	signal?: AbortSignal,
 ): Promise<WorkspaceDirectory[]> {
 	return apiClient({
 		path: `/projects/${projectId}/workspace-directories`,
 		method: 'GET',
 		responseSchema: workspaceDirectoryListSchema,
+		signal,
 	});
 }
 

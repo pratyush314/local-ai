@@ -14,6 +14,8 @@
 		"@local-ai/constants": "workspace:*",
 		"@local-ai/contracts": "workspace:*",
 		"@local-ai/utils": "workspace:*",
+		"@tanstack/react-query": "^5.108.7",
+		"@tanstack/react-query-devtools": "^5.108.7",
 		"class-variance-authority": "^0.7.1",
 		"cn": "^0.4.0",
 		"lucide-react": "^1.48.0",

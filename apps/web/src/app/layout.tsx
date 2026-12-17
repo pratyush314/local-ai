@@ -3,8 +3,7 @@ import { Inter, JetBrains_Mono, Source_Serif_4 } from 'next/font/google';
 
 import '@/app/globals.css';
 
-import { ThemeProvider } from '@/providers/theme-provider';
-import { ProjectsProvider } from '@/features/projects/providers/projects-provider';
+import { AppProviders } from '@/providers/app-providers';
 
 const anthropicSans = Inter({
 	variable: '--font-anthropic-sans',
@@ -40,14 +39,7 @@ export default function RootLayout({
 			<body
 				className={`${anthropicSans.variable} ${anthropicSerif.variable} ${jetBrainsMono.variable} antialiased`}
 			>
-				<ThemeProvider
-					attribute="class"
-					defaultTheme="dark"
-					enableSystem={false}
-					disableTransitionOnChange
-				>
-					<ProjectsProvider>{children}</ProjectsProvider>
-				</ThemeProvider>
+				<AppProviders>{children}</AppProviders>
 			</body>
 		</html>
 	);

@@ -21,7 +21,7 @@ export function AppShell({ children }: AppShellProps) {
 }
 
 function AppShellContent({ children }: AppShellProps) {
-	const { activeConversationId, refreshVersion } = useAppShell();
+	const { activeConversationId } = useAppShell();
 
 	const {
 		handleSelectConversation,
@@ -39,7 +39,6 @@ function AppShellContent({ children }: AppShellProps) {
 				<div className="min-h-0 flex-1">
 					<ConversationSidebar
 						activeConversationId={activeConversationId}
-						refreshVersion={refreshVersion}
 						onSelectConversation={handleSelectConversation}
 						onNewChat={handleStartNewChat}
 						onDeleteConversation={handleConversationDeleted}

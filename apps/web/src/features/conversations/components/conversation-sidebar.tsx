@@ -7,19 +7,20 @@ import { useConversations } from '../hooks/use-conversations';
 import { groupConversations } from '../utils/conversation-grouping';
 import { NewChatButton } from './new-chat-button';
 import { ConversationGroup } from './conversations-group';
-import { useProjectsContext } from '@/features/projects/providers/projects-provider';
+import { useProjects } from '@/features/projects/hooks/use-projects';
 
 interface ConversationSidebarProps {
 	activeConversationId?: string | null;
-	refreshVersion?: number;
+
 	onSelectConversation?: (conversationId: string) => void;
+
 	onNewChat?: () => void;
+
 	onDeleteConversation?: (conversationId: string) => void;
 }
 
 export function ConversationSidebar({
 	activeConversationId = null,
-	refreshVersion = 0,
 	onSelectConversation,
 	onNewChat,
 	onDeleteConversation,
@@ -27,14 +28,13 @@ export function ConversationSidebar({
 	const { conversations, isLoading, error, removeConversation } =
 		useConversations({
 			scope: { type: 'global' },
-			refreshVersion,
 		});
 
 	const {
 		projects,
 		isLoading: isLoadingProjects,
 		error: projectsError,
-	} = useProjectsContext();
+	} = useProjects();
 
 	const groups = useMemo(
 		() => groupConversations(conversations),
