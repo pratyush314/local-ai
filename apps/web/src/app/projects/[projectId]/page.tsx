@@ -4,10 +4,9 @@ import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 
-import type { Project } from '@local-ai/contracts/project';
 import type { WorkspaceDirectory } from '@local-ai/contracts/workspace';
 
-import { getProject } from '@/features/projects/lib/project-api';
+import { useProject } from '@/features/projects/hooks/use-project';
 import { getWorkspaceDirectories } from '@/features/projects/lib/workspace-api';
 
 import { ChatContent } from '@/features/chat/components/chats/chat-content';
@@ -17,14 +16,17 @@ import { useInvalidateConversations } from '@/features/conversations/hooks/use-i
 
 export default function ProjectDetailPage() {
 	const { projectId } = useParams<{ projectId: string }>();
+	const {
+		project,
+		isLoading: isProjectLoading,
+		error: projectError,
+		refreshProject,
+	} = useProject(projectId);
 
-	const [project, setProject] = useState<Project | null>(null);
 	const [directories, setDirectories] = useState<WorkspaceDirectory[]>([]);
 
-	const [isProjectLoading, setIsProjectLoading] = useState(true);
 	const [isDirectoriesLoading, setIsDirectoriesLoading] = useState(true);
 
-	const [projectError, setProjectError] = useState<string | null>(null);
 	const [directoriesError, setDirectoriesError] = useState<string | null>(null);
 
 	const searchParams = useSearchParams();
@@ -146,22 +148,6 @@ export default function ProjectDetailPage() {
 		[activeConversationId, isGenerating, updateConversationUrl],
 	);
 
-	const loadProject = useCallback(async () => {
-		setIsProjectLoading(true);
-		setProjectError(null);
-
-		try {
-			const result = await getProject(projectId);
-			setProject(result);
-		} catch (error) {
-			setProjectError(
-				error instanceof Error ? error.message : 'Failed to load project.',
-			);
-		} finally {
-			setIsProjectLoading(false);
-		}
-	}, [projectId]);
-
 	const loadDirectories = useCallback(async () => {
 		setIsDirectoriesLoading(true);
 		setDirectoriesError(null);
@@ -181,12 +167,12 @@ export default function ProjectDetailPage() {
 	}, [projectId]);
 
 	useEffect(() => {
-		const loadProjectsAndDirectories = () => {
-			void loadProject();
+		const loadWorkspaceDirectories = () => {
 			void loadDirectories();
 		};
-		loadProjectsAndDirectories();
-	}, [loadProject, loadDirectories]);
+
+		loadWorkspaceDirectories();
+	}, [loadDirectories]);
 
 	if (isProjectLoading) {
 		return (
@@ -216,7 +202,7 @@ export default function ProjectDetailPage() {
 
 					<button
 						type="button"
-						onClick={() => void loadProject()}
+						onClick={() => void refreshProject()}
 						className="mt-3 text-sm font-medium underline"
 					>
 						Retry
