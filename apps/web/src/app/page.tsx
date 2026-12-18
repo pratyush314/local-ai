@@ -1,5 +1,7 @@
 import { redirect } from 'next/navigation';
 
+import { routes } from '@/lib/navigation/routes';
+
 export default function Home() {
-	redirect('/chat');
+	redirect(routes.chat.root);
 }

@@ -24,6 +24,7 @@ import { cn } from '@/lib/utils';
 
 import type { Conversation } from '../types/conversation.types';
 import Link from 'next/link';
+import { routes } from '@/lib/navigation/routes';
 
 interface ConversationItemProps {
 	conversation: Conversation;
@@ -67,7 +68,7 @@ export function ConversationItem({
 				)}
 			>
 				<Link
-					href={`/chat/${encodeURIComponent(conversation.id)}`}
+					href={routes.chat.conversation(conversation.id)}
 					onClick={onClick}
 					className="flex min-w-0 flex-1 items-center gap-2 px-1.5 py-2 text-left"
 				>

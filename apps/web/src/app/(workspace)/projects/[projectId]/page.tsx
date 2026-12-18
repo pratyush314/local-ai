@@ -9,6 +9,7 @@ import { useConversations } from '@/features/conversations/hooks/use-conversatio
 import { useInvalidateConversations } from '@/features/conversations/hooks/use-invalidate-conversations';
 import { useProject } from '@/features/projects/hooks/use-project';
 import { useWorkspaceDirectories } from '@/features/projects/hooks/use-workspace-directories';
+import { routes } from '@/lib/navigation/routes';
 
 export default function ProjectDetailPage() {
 	const { projectId } = useParams<{ projectId: string }>();
@@ -151,19 +152,19 @@ export default function ProjectDetailPage() {
 
 	if (isProjectLoading) {
 		return (
-			<main className="mx-auto w-full max-w-5xl p-6 md:p-8">
+			<div className="mx-auto w-full max-w-5xl p-6 md:p-8">
 				<p className="py-10 text-center text-sm text-muted-foreground">
 					Loading project...
 				</p>
-			</main>
+			</div>
 		);
 	}
 
 	if (projectError || !project) {
 		return (
-			<main className="mx-auto w-full max-w-5xl space-y-4 p-6 md:p-8">
+			<div className="mx-auto w-full max-w-5xl space-y-4 p-6 md:p-8">
 				<Link
-					href="/projects"
+					href={routes.projects.root}
 					className="text-sm text-muted-foreground hover:text-foreground"
 				>
 					← Back to projects
@@ -183,14 +184,14 @@ export default function ProjectDetailPage() {
 						Retry
 					</button>
 				</div>
-			</main>
+			</div>
 		);
 	}
 	return (
-		<main className="mx-auto w-full max-w-5xl space-y-8 p-6 md:p-8">
+		<div className="mx-auto w-full max-w-5xl space-y-8 p-6 md:p-8">
 			<div>
 				<Link
-					href="/projects"
+					href={routes.projects.root}
 					className="text-sm text-muted-foreground hover:text-foreground"
 				>
 					← Back to projects
@@ -342,6 +343,6 @@ export default function ProjectDetailPage() {
 					regenerateMessage={regenerateMessage}
 				/>
 			</section>
-		</main>
+		</div>
 	);
 }

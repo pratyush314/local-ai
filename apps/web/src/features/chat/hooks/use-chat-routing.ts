@@ -4,6 +4,7 @@ import { useCallback, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 
 import { useAppShell } from '@/components/layout/app-shell-context';
+import { routes } from '@/lib/navigation/routes';
 
 export function useChatRouting() {
 	const params = useParams();
@@ -45,7 +46,7 @@ export function useChatRouting() {
 			window.history.replaceState(
 				window.history.state,
 				'',
-				`/chat/${encodeURIComponent(nextConversationId)}`,
+				routes.chat.conversation(nextConversationId),
 			);
 		},
 		[activeConversationId, selectConversation],

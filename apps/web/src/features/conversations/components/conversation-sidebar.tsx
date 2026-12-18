@@ -8,6 +8,10 @@ import { groupConversations } from '../utils/conversation-grouping';
 import { NewChatButton } from './new-chat-button';
 import { ConversationGroup } from './conversations-group';
 import { useProjects } from '@/features/projects/hooks/use-projects';
+import { routes } from '@/lib/navigation/routes';
+import { usePathname } from 'next/navigation';
+import { getActiveProjectId } from '@/lib/navigation/route-matchers';
+import { cn } from 'cn';
 
 interface ConversationSidebarProps {
 	activeConversationId?: string | null;
@@ -17,6 +21,8 @@ interface ConversationSidebarProps {
 	onNewChat?: () => void;
 
 	onDeleteConversation?: (conversationId: string) => void;
+
+	onNavigate?: () => void;
 }
 
 export function ConversationSidebar({
@@ -24,7 +30,14 @@ export function ConversationSidebar({
 	onSelectConversation,
 	onNewChat,
 	onDeleteConversation,
+	onNavigate,
 }: ConversationSidebarProps) {
+	const pathname = usePathname();
+
+	const activeProjectId = getActiveProjectId(pathname);
+
+	const isProjectsDashboard = pathname === routes.projects.root;
+
 	const { conversations, isLoading, error, removeConversation } =
 		useConversations({
 			scope: { type: 'global' },
@@ -58,8 +71,15 @@ export function ConversationSidebar({
 				</div>
 
 				<Link
-					href="/projects"
-					className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+					href={routes.projects.root}
+					className={cn(
+						'flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors',
+						isProjectsDashboard
+							? 'bg-sidebar-accent text-sidebar-accent-foreground'
+							: 'text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
+					)}
+					aria-current={isProjectsDashboard ? 'page' : undefined}
+					onClick={onNavigate}
 				>
 					<svg
 						xmlns="http://www.w3.org/2000/svg"
@@ -97,9 +117,18 @@ export function ConversationSidebar({
 						projects.map((project) => (
 							<Link
 								key={project.id}
-								href={`/projects/${project.id}`}
+								href={routes.projects.detail(project.id)}
 								title={project.name}
-								className="flex min-w-0 items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm text-sidebar-foreground/80 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+								className={cn(
+									'flex min-w-0 items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm transition-colors',
+									activeProjectId === project.id
+										? 'bg-sidebar-accent font-medium text-sidebar-accent-foreground'
+										: 'text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
+								)}
+								aria-current={
+									activeProjectId === project.id ? 'page' : undefined
+								}
+								onClick={onNavigate}
 							>
 								<svg
 									xmlns="http://www.w3.org/2000/svg"
