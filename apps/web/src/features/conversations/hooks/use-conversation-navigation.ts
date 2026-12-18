@@ -1,46 +1,48 @@
 'use client';
 
 import { useCallback } from 'react';
+import { useRouter } from 'next/navigation';
 
-import { useAppShell } from '@/components/layout/app-shell-context';
-import { useRouter, usePathname } from 'next/navigation';
 import { routes } from '@/lib/navigation/routes';
-
-import { isChatRoute } from '@/lib/navigation/route-matchers';
+import { getActiveConversationId } from '@/lib/navigation/route-matchers';
+import { useWorkspaceNavigation } from '@/lib/navigation/use-workspace-navigation';
 
 export function useConversationNavigation(onClose?: () => void) {
 	const router = useRouter();
-	const { activeConversationId, startNewChat } = useAppShell();
-	const pathname = usePathname();
 
-	const isChatPage = isChatRoute(pathname);
+	const { activeConversationId } = useWorkspaceNavigation();
 
-	const handleSelectConversation = useCallback(() => {
-		// The Link changes the URL.
-		// useChatRouting synchronizes the active conversation from that URL.
-		onClose?.();
-	}, [onClose]);
+	const handleSelectConversation = useCallback(
+		(_conversationId: string) => {
+			// ConversationItem's Link performs navigation.
+			onClose?.();
+		},
+		[onClose],
+	);
 
 	const handleStartNewChat = useCallback(() => {
-		startNewChat();
 		router.push(routes.chat.root);
+
 		onClose?.();
-	}, [startNewChat, router, onClose]);
+	}, [router, onClose]);
 
 	const handleConversationDeleted = useCallback(
 		(conversationId: string) => {
-			if (isChatPage && activeConversationId === conversationId) {
-				startNewChat();
+			const currentConversationId = getActiveConversationId(
+				window.location.pathname,
+			);
+
+			if (currentConversationId === conversationId) {
 				router.replace(routes.chat.root);
 			}
 
 			onClose?.();
 		},
-		[isChatPage, activeConversationId, startNewChat, router, onClose],
+		[router, onClose],
 	);
 
 	return {
-		activeConversationId: isChatPage ? activeConversationId : null,
+		activeConversationId,
 		handleSelectConversation,
 		handleStartNewChat,
 		handleConversationDeleted,

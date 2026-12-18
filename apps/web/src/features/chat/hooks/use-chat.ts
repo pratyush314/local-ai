@@ -75,6 +75,7 @@ export function useChat({
 
 	const conversation = useChatConversation({
 		conversationId,
+		projectId: projectId ?? null,
 		setConversationData: chatState.setConversationData,
 		setConversation: chatState.setConversation,
 		reset: chatState.reset,

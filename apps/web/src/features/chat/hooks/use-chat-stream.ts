@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 
 import type { ChatStreamEvent } from '@local-ai/contracts/chat';
 
@@ -75,6 +75,12 @@ export function useChatStream({ handlers }: UseChatStreamOptions) {
 		abortControllerRef.current?.abort();
 		abortControllerRef.current = null;
 	}, []);
+
+	useEffect(() => {
+		return () => {
+			stopGeneration();
+		};
+	}, [stopGeneration]);
 
 	const abortGeneration = useCallback(() => {
 		abortControllerRef.current?.abort();

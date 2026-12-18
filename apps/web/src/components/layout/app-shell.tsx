@@ -4,12 +4,10 @@ import type { ReactNode } from 'react';
 
 import { ConversationSidebar } from '@/features/conversations/components/conversation-sidebar';
 import { useConversationNavigation } from '@/features/conversations/hooks/use-conversation-navigation';
-import { usePathname } from 'next/navigation';
 
-import { isChatRoute } from '@/lib/navigation/route-matchers';
-
+import { useWorkspaceNavigation } from '@/lib/navigation/use-workspace-navigation';
+import { AppShellProvider } from './app-shell-context';
 import { MobileSidebar } from './mobile-sidebar';
-import { AppShellProvider, useAppShell } from './app-shell-context';
 import { SidebarFooter } from './sidebar-footer';
 
 interface AppShellProps {
@@ -25,10 +23,7 @@ export function AppShell({ children }: AppShellProps) {
 }
 
 function AppShellContent({ children }: AppShellProps) {
-	const { activeConversationId } = useAppShell();
-	const pathname = usePathname();
-
-	const isChatPage = isChatRoute(pathname);
+	const { isChatPage, activeConversationId } = useWorkspaceNavigation();
 
 	const {
 		handleSelectConversation,
@@ -45,7 +40,7 @@ function AppShellContent({ children }: AppShellProps) {
 
 				<div className="min-h-0 flex-1">
 					<ConversationSidebar
-						activeConversationId={isChatPage ? activeConversationId : null}
+						activeConversationId={activeConversationId}
 						onSelectConversation={handleSelectConversation}
 						onNewChat={handleStartNewChat}
 						onDeleteConversation={handleConversationDeleted}

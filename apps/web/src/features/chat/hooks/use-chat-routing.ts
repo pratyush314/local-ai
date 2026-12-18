@@ -1,56 +1,34 @@
 'use client';
 
-import { useCallback, useEffect } from 'react';
-import { useParams } from 'next/navigation';
+import { useCallback } from 'react';
 
-import { useAppShell } from '@/components/layout/app-shell-context';
 import { routes } from '@/lib/navigation/routes';
+import {
+	getActiveConversationId,
+	isChatRoute,
+} from '@/lib/navigation/route-matchers';
+import { useWorkspaceNavigation } from '@/lib/navigation/use-workspace-navigation';
 
 export function useChatRouting() {
-	const params = useParams();
+	const { activeConversationId: conversationId } = useWorkspaceNavigation();
 
-	const { activeConversationId, selectConversation, startNewChat } =
-		useAppShell();
+	const handleConversationChange = useCallback((nextConversationId: string) => {
+		const pathname = window.location.pathname;
 
-	const routeParam = params?.conversationId;
-
-	const conversationId =
-		typeof routeParam === 'string'
-			? routeParam
-			: Array.isArray(routeParam)
-				? (routeParam[0] ?? null)
-				: null;
-
-	useEffect(() => {
-		if (conversationId === activeConversationId) {
+		if (!isChatRoute(pathname)) {
 			return;
 		}
 
-		if (conversationId) {
-			selectConversation(conversationId);
-		} else {
-			startNewChat();
+		if (getActiveConversationId(pathname) === nextConversationId) {
+			return;
 		}
-	}, [conversationId, activeConversationId, selectConversation, startNewChat]);
 
-	const handleConversationChange = useCallback(
-		(nextConversationId: string) => {
-			if (nextConversationId === activeConversationId) {
-				return;
-			}
-
-			selectConversation(nextConversationId);
-
-			// Update the URL without triggering an App Router navigation.
-			// This prevents the active chat stream from being interrupted.
-			window.history.replaceState(
-				window.history.state,
-				'',
-				routes.chat.conversation(nextConversationId),
-			);
-		},
-		[activeConversationId, selectConversation],
-	);
+		window.history.replaceState(
+			null,
+			'',
+			routes.chat.conversation(nextConversationId),
+		);
+	}, []);
 
 	return {
 		conversationId,
