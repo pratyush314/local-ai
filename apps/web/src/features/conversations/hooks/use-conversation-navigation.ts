@@ -3,41 +3,44 @@
 import { useCallback } from 'react';
 
 import { useAppShell } from '@/components/layout/app-shell-context';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
+import { routes } from '@/lib/navigation/routes';
+
+import { isChatRoute } from '@/lib/navigation/route-matchers';
 
 export function useConversationNavigation(onClose?: () => void) {
 	const router = useRouter();
 	const { activeConversationId, startNewChat } = useAppShell();
+	const pathname = usePathname();
 
-	const handleSelectConversation = useCallback(
-		(_conversationId: string) => {
-			// The Link changes the URL.
-			// useChatRouting synchronizes the active conversation from that URL.
-			onClose?.();
-		},
-		[onClose],
-	);
+	const isChatPage = isChatRoute(pathname);
+
+	const handleSelectConversation = useCallback(() => {
+		// The Link changes the URL.
+		// useChatRouting synchronizes the active conversation from that URL.
+		onClose?.();
+	}, [onClose]);
 
 	const handleStartNewChat = useCallback(() => {
 		startNewChat();
-		router.push('/chat');
+		router.push(routes.chat.root);
 		onClose?.();
 	}, [startNewChat, router, onClose]);
 
 	const handleConversationDeleted = useCallback(
 		(conversationId: string) => {
-			if (activeConversationId === conversationId) {
+			if (isChatPage && activeConversationId === conversationId) {
 				startNewChat();
-				router.push('/chat');
+				router.replace(routes.chat.root);
 			}
 
 			onClose?.();
 		},
-		[activeConversationId, router, startNewChat, onClose],
+		[isChatPage, activeConversationId, startNewChat, router, onClose],
 	);
 
 	return {
-		activeConversationId,
+		activeConversationId: isChatPage ? activeConversationId : null,
 		handleSelectConversation,
 		handleStartNewChat,
 		handleConversationDeleted,

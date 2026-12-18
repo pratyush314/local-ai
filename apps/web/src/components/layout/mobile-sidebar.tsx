@@ -53,6 +53,7 @@ export function MobileSidebar() {
 							onSelectConversation={handleSelectConversation}
 							onNewChat={handleStartNewChat}
 							onDeleteConversation={handleConversationDeleted}
+							onNavigate={handleClose}
 						/>
 					</div>
 
