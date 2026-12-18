@@ -3,15 +3,14 @@
 import Link from 'next/link';
 import { useMemo } from 'react';
 
-import { useConversations } from '../hooks/use-conversations';
-import { groupConversations } from '../utils/conversation-grouping';
-import { NewChatButton } from './new-chat-button';
-import { ConversationGroup } from './conversations-group';
 import { useProjects } from '@/features/projects/hooks/use-projects';
 import { routes } from '@/lib/navigation/routes';
-import { usePathname } from 'next/navigation';
-import { getActiveProjectId } from '@/lib/navigation/route-matchers';
+import { useWorkspaceNavigation } from '@/lib/navigation/use-workspace-navigation';
 import { cn } from 'cn';
+import { useConversations } from '../hooks/use-conversations';
+import { groupConversations } from '../utils/conversation-grouping';
+import { ConversationGroup } from './conversations-group';
+import { NewChatButton } from './new-chat-button';
 
 interface ConversationSidebarProps {
 	activeConversationId?: string | null;
@@ -32,9 +31,7 @@ export function ConversationSidebar({
 	onDeleteConversation,
 	onNavigate,
 }: ConversationSidebarProps) {
-	const pathname = usePathname();
-
-	const activeProjectId = getActiveProjectId(pathname);
+	const { pathname, activeProjectId } = useWorkspaceNavigation();
 
 	const isProjectsDashboard = pathname === routes.projects.root;
 

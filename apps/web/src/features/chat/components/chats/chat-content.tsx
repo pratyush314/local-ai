@@ -74,6 +74,7 @@ export function ChatContent({
 				onSend={sendMessage}
 				onStop={stopGeneration}
 				isGenerating={isGenerating}
+				disabled={isLoadingConversation || Boolean(loadError)}
 			/>
 		</div>
 	);

@@ -32,3 +32,21 @@ export function getActiveProjectId(pathname: string): string | null {
 		return null;
 	}
 }
+
+export function getActiveConversationId(pathname: string): string | null {
+	if (!isChatRoute(pathname)) {
+		return null;
+	}
+
+	const segments = pathname.split('/').filter(Boolean);
+
+	if (segments.length !== 2) {
+		return null;
+	}
+
+	try {
+		return decodeURIComponent(segments[1]);
+	} catch {
+		return null;
+	}
+}

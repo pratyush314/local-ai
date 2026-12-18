@@ -8,9 +8,11 @@ import {
 } from '@/features/conversations/lib/conversation-api';
 
 import type { ChatState } from '../types/chat.types';
+import { belongsToScope } from '@/features/conversations/lib/conversation-scope';
 
 interface UseChatConversationOptions {
 	conversationId: string | null;
+	projectId: string | null;
 	skipNextLoadRef: RefObject<string | null>;
 
 	setConversationData: (
@@ -36,6 +38,7 @@ export function useChatConversation({
 	reset,
 	abortGeneration,
 	skipNextLoadRef,
+	projectId,
 }: UseChatConversationOptions) {
 	const [loadError, setLoadError] = useState<ConversationLoadError | null>(
 		null,
@@ -83,10 +86,26 @@ export function useChatConversation({
 
 		async function loadConversation(conversationId: string) {
 			try {
-				const [conversation, messages] = await Promise.all([
-					getConversation(conversationId),
-					getConversationMessages(conversationId),
-				]);
+				const conversation = await getConversation(conversationId);
+
+				if (cancelled) {
+					return;
+				}
+
+				const isValidScope = belongsToScope(
+					conversation,
+					projectId === null
+						? { type: 'global' }
+						: { type: 'project', projectId },
+				);
+
+				if (!isValidScope) {
+					throw new Error(
+						'This conversation does not belong to the current workspace.',
+					);
+				}
+
+				const messages = await getConversationMessages(conversationId);
 
 				if (cancelled) {
 					return;
@@ -137,6 +156,7 @@ export function useChatConversation({
 		reset,
 		abortGeneration,
 		skipNextLoadRef,
+		projectId,
 	]);
 
 	const clearLoadError = useCallback(() => {

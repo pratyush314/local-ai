@@ -1,49 +1,55 @@
 'use client';
 
 import Link from 'next/link';
-import { useParams, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { useParams } from 'next/navigation';
+import { useCallback } from 'react';
+import { Plus } from 'lucide-react';
+
 import { ChatContent } from '@/features/chat/components/chats/chat-content';
 import { useChat } from '@/features/chat/hooks/use-chat';
 import { useConversations } from '@/features/conversations/hooks/use-conversations';
 import { useInvalidateConversations } from '@/features/conversations/hooks/use-invalidate-conversations';
 import { useProject } from '@/features/projects/hooks/use-project';
+import { useProjectChatRouting } from '@/features/projects/hooks/use-project-chat-routing';
 import { useWorkspaceDirectories } from '@/features/projects/hooks/use-workspace-directories';
 import { routes } from '@/lib/navigation/routes';
 
+interface ProjectDetailContentProps {
+	projectId: string;
+}
+
 export default function ProjectDetailPage() {
 	const { projectId } = useParams<{ projectId: string }>();
+
+	return <ProjectDetailContent key={projectId} projectId={projectId} />;
+}
+
+function ProjectDetailContent({ projectId }: ProjectDetailContentProps) {
 	const {
 		project,
 		isLoading: isProjectLoading,
 		error: projectError,
 		refreshProject,
 	} = useProject(projectId);
+
 	const {
 		directories,
-
 		isLoading: isDirectoriesLoading,
-
 		isFetching: isDirectoriesFetching,
-
 		error: directoriesError,
-
 		refreshDirectories,
 	} = useWorkspaceDirectories(projectId);
 
-	const searchParams = useSearchParams();
-
-	const initialConversationId = searchParams.get('conversationId');
-
-	const [activeConversationId, setActiveConversationId] = useState<
-		string | null
-	>(initialConversationId);
+	const {
+		conversationId: activeConversationId,
+		handleConversationChange: assignConversationId,
+		selectConversation,
+		startNewChat,
+	} = useProjectChatRouting(projectId);
 
 	const {
 		conversations,
 		isLoading: isConversationsLoading,
-		isFetching: isConversationsFetching,
-		isSuccess: isConversationsSuccess,
 		error: conversationsError,
 		refresh: refreshConversations,
 	} = useConversations({
@@ -58,40 +64,12 @@ export default function ProjectDetailPage() {
 		projectId,
 	});
 
-	const updateConversationUrl = useCallback((conversationId: string | null) => {
-		const params = new URLSearchParams(window.location.search);
-
-		if (conversationId) {
-			params.set('conversationId', conversationId);
-		} else {
-			params.delete('conversationId');
-		}
-
-		const query = params.toString();
-		const url = query
-			? `${window.location.pathname}?${query}`
-			: window.location.pathname;
-
-		window.history.replaceState(window.history.state, '', url);
-		setActiveConversationId(conversationId);
-	}, []);
-
-	useEffect(() => {
-		const urlConversationId = searchParams.get('conversationId');
-		const activeConversationIdFn = () => {
-			setActiveConversationId((currentId) =>
-				currentId === urlConversationId ? currentId : urlConversationId,
-			);
-		};
-		activeConversationIdFn();
-	}, [searchParams]);
-
 	const handleConversationChange = useCallback(
 		(conversationId: string) => {
-			updateConversationUrl(conversationId);
+			assignConversationId(conversationId);
 			void invalidateConversations();
 		},
-		[updateConversationUrl, invalidateConversations],
+		[assignConversationId, invalidateConversations],
 	);
 
 	const handleConversationUpdated = useCallback(() => {
@@ -116,28 +94,13 @@ export default function ProjectDetailPage() {
 		projectId,
 	});
 
-	useEffect(() => {
-		if (!isConversationsSuccess || isConversationsFetching || isGenerating) {
+	const handleNewChat = useCallback(() => {
+		if (isGenerating) {
 			return;
 		}
 
-		if (
-			activeConversationId &&
-			!conversations.some(
-				(conversation) => conversation.id === activeConversationId,
-			)
-		) {
-			// eslint-disable-next-line react-hooks/set-state-in-effect
-			updateConversationUrl(null);
-		}
-	}, [
-		activeConversationId,
-		conversations,
-		isConversationsSuccess,
-		isConversationsFetching,
-		isGenerating,
-		updateConversationUrl,
-	]);
+		startNewChat();
+	}, [isGenerating, startNewChat]);
 
 	const handleSelectConversation = useCallback(
 		(conversationId: string) => {
@@ -145,9 +108,9 @@ export default function ProjectDetailPage() {
 				return;
 			}
 
-			updateConversationUrl(conversationId);
+			selectConversation(conversationId);
 		},
-		[activeConversationId, isGenerating, updateConversationUrl],
+		[activeConversationId, isGenerating, selectConversation],
 	);
 
 	if (isProjectLoading) {
@@ -187,6 +150,7 @@ export default function ProjectDetailPage() {
 			</div>
 		);
 	}
+
 	return (
 		<div className="mx-auto w-full max-w-5xl space-y-8 p-6 md:p-8">
 			<div>
@@ -210,6 +174,7 @@ export default function ProjectDetailPage() {
 				<div className="flex items-center justify-between gap-4">
 					<div>
 						<h2 className="text-lg font-semibold">Workspace directories</h2>
+
 						<p className="mt-1 text-sm text-muted-foreground">
 							Local folders registered with this project.
 						</p>
@@ -247,6 +212,7 @@ export default function ProjectDetailPage() {
 				) : directories.length === 0 ? (
 					<div className="rounded-xl border border-dashed border-border px-6 py-10 text-center">
 						<h3 className="font-medium">No workspace directories</h3>
+
 						<p className="mt-2 text-sm text-muted-foreground">
 							Register a local folder to give this project access to its
 							workspace files.
@@ -260,6 +226,7 @@ export default function ProjectDetailPage() {
 								className="rounded-xl border border-border bg-card p-4"
 							>
 								<h3 className="font-medium">{directory.name}</h3>
+
 								<p className="mt-1 break-all font-mono text-xs text-muted-foreground">
 									{directory.path}
 								</p>
@@ -269,14 +236,25 @@ export default function ProjectDetailPage() {
 				)}
 			</section>
 
-			<section className="mt-8 space-y-4">
+			<section className="space-y-4">
 				<div className="flex items-center justify-between gap-4">
 					<div>
 						<h2 className="text-lg font-semibold">Conversations</h2>
+
 						<p className="text-sm text-muted-foreground">
 							Chat with your project context.
 						</p>
 					</div>
+
+					<button
+						type="button"
+						onClick={handleNewChat}
+						disabled={isGenerating}
+						className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+					>
+						<Plus className="size-4" />
+						New chat
+					</button>
 				</div>
 
 				{isConversationsLoading ? (
@@ -286,6 +264,7 @@ export default function ProjectDetailPage() {
 				) : conversationsError ? (
 					<div role="alert" className="text-sm text-destructive">
 						{conversationsError}
+
 						<button
 							type="button"
 							onClick={() => void refreshConversations()}
@@ -306,6 +285,7 @@ export default function ProjectDetailPage() {
 								type="button"
 								onClick={() => handleSelectConversation(conversation.id)}
 								disabled={isGenerating}
+								aria-pressed={activeConversationId === conversation.id}
 								className={`block w-full rounded-md px-3 py-2 text-left text-sm transition-colors hover:bg-accent disabled:cursor-not-allowed ${
 									activeConversationId === conversation.id
 										? 'bg-accent font-medium'
@@ -315,6 +295,7 @@ export default function ProjectDetailPage() {
 								<span className="block truncate">
 									{conversation.title || 'New conversation'}
 								</span>
+
 								<span className="mt-1 block text-xs text-muted-foreground">
 									{new Date(conversation.updatedAt).toLocaleString()}
 								</span>
@@ -324,7 +305,7 @@ export default function ProjectDetailPage() {
 				)}
 			</section>
 
-			<section className="mt-8 flex h-162.5 min-h-0 flex-col overflow-hidden rounded-lg border">
+			<section className="flex h-162.5 min-h-0 flex-col overflow-hidden rounded-lg border">
 				<header className="flex h-12 shrink-0 items-center border-b px-4">
 					<h2 className="truncate text-sm font-medium">
 						{title || 'New project conversation'}
