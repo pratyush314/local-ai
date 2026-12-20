@@ -8,6 +8,7 @@ import { useWorkspaceNavigation } from '@/lib/navigation/use-workspace-navigatio
 
 import { MobileSidebar } from './mobile-sidebar';
 import { SidebarFooter } from './sidebar-footer';
+import { Cpu } from 'lucide-react';
 
 interface AppShellProps {
 	children: ReactNode;
@@ -25,9 +26,15 @@ export function AppShell({ children }: AppShellProps) {
 
 	return (
 		<div className="flex h-svh min-h-0 w-full overflow-hidden bg-background text-foreground">
-			<aside className="hidden h-full w-64 shrink-0 flex-col border-r bg-sidebar md:flex">
-				<div className="flex h-14 shrink-0 items-center border-b px-4">
-					<span className="font-semibold tracking-tight">Local AI</span>
+			<aside className="hidden h-full w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:flex">
+				<div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-sidebar-border px-4">
+					<div className="flex size-8 items-center justify-center rounded-lg bg-elevated text-brand">
+						<Cpu className="size-4" aria-hidden="true" />
+					</div>
+
+					<span className="text-sm font-semibold tracking-tight text-foreground">
+						Local AI
+					</span>
 				</div>
 
 				<div className="min-h-0 flex-1 overflow-hidden">
@@ -39,7 +46,7 @@ export function AppShell({ children }: AppShellProps) {
 					/>
 				</div>
 
-				<div className="shrink-0 border-t p-3">
+				<div className="shrink-0 border-t border-sidebar-border p-3">
 					<SidebarFooter />
 				</div>
 			</aside>

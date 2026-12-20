@@ -7,12 +7,14 @@ import { ThemeToggle } from '@/components/shared/theme-toggle';
 
 export function SidebarFooter() {
 	return (
-		<div className="flex items-center justify-between">
+		<div className="flex items-center justify-between gap-2">
 			<Button
+				type="button"
 				variant="ghost"
-				className="justify-start gap-2 text-muted-foreground hover:text-foreground"
+				disabled
+				className="justify-start gap-2 text-muted-foreground"
 			>
-				<Settings className="size-4" />
+				<Settings className="size-4" aria-hidden="true" />
 				<span>Settings</span>
 			</Button>
 

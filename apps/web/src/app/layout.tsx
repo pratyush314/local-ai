@@ -5,20 +5,21 @@ import '@/app/globals.css';
 
 import { AppProviders } from '@/providers/app-providers';
 
-const anthropicSans = Inter({
-	variable: '--font-anthropic-sans',
+const uiFont = Inter({
+	variable: '--font-ui',
 	subsets: ['latin'],
 	display: 'swap',
 });
 
-const anthropicSerif = Source_Serif_4({
-	variable: '--font-anthropic-serif',
+const editorialFont = Source_Serif_4({
+	variable: '--font-editorial',
 	subsets: ['latin'],
 	display: 'swap',
 	weight: ['400', '500', '600'],
+	preload: false,
 });
 
-const jetBrainsMono = JetBrains_Mono({
+const codeFont = JetBrains_Mono({
 	variable: '--font-code',
 	subsets: ['latin'],
 	display: 'swap',
@@ -35,10 +36,12 @@ export default function RootLayout({
 	children: React.ReactNode;
 }>) {
 	return (
-		<html lang="en" suppressHydrationWarning>
-			<body
-				className={`${anthropicSans.variable} ${anthropicSerif.variable} ${jetBrainsMono.variable} antialiased`}
-			>
+		<html
+			lang="en"
+			suppressHydrationWarning
+			className={`${uiFont.variable} ${editorialFont.variable} ${codeFont.variable}`}
+		>
+			<body className="min-h-svh bg-background font-sans text-foreground antialiased">
 				<AppProviders>{children}</AppProviders>
 			</body>
 		</html>

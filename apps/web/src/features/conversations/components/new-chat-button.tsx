@@ -15,12 +15,14 @@ export function NewChatButton({
 }: NewChatButtonProps) {
 	return (
 		<Button
+			type="button"
+			variant="default"
+			size="lg"
 			onClick={onClick}
-			variant="outline"
 			disabled={disabled}
 			className="w-full justify-start gap-2"
 		>
-			<Plus className="size-4" />
+			<Plus className="size-4" aria-hidden="true" />
 			<span>New chat</span>
 		</Button>
 	);

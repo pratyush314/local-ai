@@ -306,6 +306,7 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 				</header>
 
 				<ChatContent
+					variant="project"
 					messages={messages}
 					isGenerating={isGenerating}
 					isLoadingConversation={isLoadingConversation}

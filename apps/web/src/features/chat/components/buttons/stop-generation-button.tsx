@@ -14,11 +14,12 @@ export function StopGenerationButton({ onStop }: StopGenerationButtonProps) {
 			type="button"
 			variant="outline"
 			size="icon"
-			className="size-9 rounded-full"
+			className="size-9 rounded-lg"
 			onClick={onStop}
 			aria-label="Stop generation"
+			title="Stop generation"
 		>
-			<Square className="size-3.5 fill-current" />
+			<Square className="size-3.5 fill-current" aria-hidden="true" />
 		</Button>
 	);
 }

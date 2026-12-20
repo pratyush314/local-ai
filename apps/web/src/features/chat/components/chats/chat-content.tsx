@@ -1,9 +1,15 @@
 'use client';
 
+import { AlertCircle, LoaderCircle } from 'lucide-react';
+
+import { Button } from '@/components/ui/button';
+
 import { MessageList } from '../messages/message-list';
+import { ChatEmptyState } from './chat-empty-state';
 import { ChatInput } from './chat-input';
 
 interface ChatContentProps {
+	variant?: 'global' | 'project';
 	messages: Parameters<typeof MessageList>[0]['messages'];
 	isGenerating: boolean;
 	isLoadingConversation: boolean;
@@ -16,6 +22,7 @@ interface ChatContentProps {
 }
 
 export function ChatContent({
+	variant = 'global',
 	messages,
 	isGenerating,
 	isLoadingConversation,
@@ -27,23 +34,42 @@ export function ChatContent({
 	regenerateMessage,
 }: ChatContentProps) {
 	return (
-		<div className="flex min-h-0 flex-1 flex-col">
+		<div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
 			{isLoadingConversation ? (
-				<div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
-					Loading conversation...
+				<div
+					role="status"
+					className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-4"
+				>
+					<LoaderCircle
+						className="size-5 animate-spin text-brand motion-reduce:animate-none"
+						aria-hidden="true"
+					/>
+
+					<p className="text-sm text-muted-foreground">
+						Loading conversation...
+					</p>
+				</div>
+			) : loadError && messages.length === 0 ? (
+				<div
+					role="alert"
+					className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-6 text-center"
+				>
+					<div className="flex size-12 items-center justify-center rounded-xl bg-destructive/10 text-destructive">
+						<AlertCircle className="size-6" />
+					</div>
+
+					<h2 className="text-base font-medium">Unable to load conversation</h2>
+
+					<p className="max-w-sm text-sm leading-6 text-muted-foreground">
+						{loadError.message}
+					</p>
+
+					<p className="max-w-sm text-xs text-muted-foreground">
+						Select another conversation or start a new chat.
+					</p>
 				</div>
 			) : messages.length === 0 ? (
-				<div className="flex flex-1 items-center justify-center px-4">
-					<div className="w-full max-w-2xl text-center">
-						<h2 className="text-2xl font-semibold tracking-tight">
-							Start a conversation
-						</h2>
-
-						<p className="mt-2 text-sm text-muted-foreground">
-							Ask anything. Your conversation stays on your local machine.
-						</p>
-					</div>
-				</div>
+				<ChatEmptyState variant={variant} />
 			) : (
 				<MessageList
 					isGenerating={isGenerating}
@@ -53,20 +79,28 @@ export function ChatContent({
 				/>
 			)}
 
-			{loadError && (
+			{loadError && messages.length > 0 && (
 				<div
 					role="alert"
-					className="flex items-center justify-center gap-3 px-4 py-2 text-center text-sm text-destructive"
+					className="mx-4 mb-3 flex shrink-0 items-center gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2"
 				>
-					<p>{loadError.message}</p>
+					<AlertCircle
+						className="size-4 shrink-0 text-destructive"
+						aria-hidden="true"
+					/>
 
-					<button
+					<p className="min-w-0 flex-1 text-sm text-destructive">
+						{loadError.message}
+					</p>
+
+					<Button
 						type="button"
-						className="shrink-0 underline underline-offset-4"
+						variant="ghost"
+						size="sm"
 						onClick={clearLoadError}
 					>
 						Dismiss
-					</button>
+					</Button>
 				</div>
 			)}
 
@@ -75,6 +109,11 @@ export function ChatContent({
 				onStop={stopGeneration}
 				isGenerating={isGenerating}
 				disabled={isLoadingConversation || Boolean(loadError)}
+				placeholder={
+					variant === 'project'
+						? 'Ask about your project...'
+						: 'Message Local AI...'
+				}
 			/>
 		</div>
 	);

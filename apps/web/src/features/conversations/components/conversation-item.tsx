@@ -43,21 +43,21 @@ export function ConversationItem({
 }: ConversationItemProps) {
 	const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 	const [isDeleting, setIsDeleting] = useState(false);
+	const [deleteError, setDeleteError] = useState<string | null>(null);
 
 	const handleDelete = async () => {
 		if (!onDelete || isDeleting) {
 			return;
 		}
 
+		setDeleteError(null);
+		setIsDeleting(true);
+
 		try {
-			setIsDeleting(true);
-
 			await onDelete();
-
 			setIsDeleteDialogOpen(false);
 		} catch {
-			// Keep the dialog open.
-			// The sidebar mutation state displays the error.
+			setDeleteError('Unable to delete conversation. Please try again.');
 		} finally {
 			setIsDeleting(false);
 		}
@@ -67,7 +67,9 @@ export function ConversationItem({
 		<>
 			<div
 				className={cn(
-					'group flex w-full items-center gap-1 rounded-lg px-1 text-sm transition-colors',
+					'group flex min-h-9 w-full items-center gap-1',
+					'rounded-lg px-1 text-sm transition-colors',
+					'text-sidebar-foreground',
 					'hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
 					active && 'bg-sidebar-accent text-sidebar-accent-foreground',
 				)}
@@ -75,9 +77,22 @@ export function ConversationItem({
 				<Link
 					href={href ?? routes.chat.conversation(conversation.id)}
 					onClick={onClick}
-					className="flex min-w-0 flex-1 items-center gap-2 px-1.5 py-2 text-left"
+					aria-current={active ? 'page' : undefined}
+					title={conversation.title}
+					className={cn(
+						'flex min-w-0 flex-1 items-center gap-2',
+						'rounded-md px-1.5 py-2 text-left',
+						'outline-none focus-visible:ring-2 focus-visible:ring-ring',
+						active && 'font-medium',
+					)}
 				>
-					<MessageSquare className="size-4 shrink-0 text-muted-foreground" />
+					<MessageSquare
+						aria-hidden="true"
+						className={cn(
+							'size-4 shrink-0',
+							active ? 'text-brand' : 'text-muted-foreground',
+						)}
+					/>
 
 					<span className="min-w-0 flex-1 truncate">{conversation.title}</span>
 				</Link>
@@ -91,10 +106,13 @@ export function ConversationItem({
 									variant="ghost"
 									size="icon"
 									className={cn(
-										'size-7 shrink-0 text-muted-foreground',
-										'opacity-0 transition-opacity',
-										'group-hover:opacity-100',
-										'focus-visible:opacity-100',
+										'size-8 shrink-0 text-muted-foreground',
+										'opacity-100 transition-opacity',
+										'md:opacity-0',
+										'md:group-hover:opacity-100',
+										'md:group-focus-within:opacity-100',
+										'aria-expanded:opacity-100',
+										active && 'md:opacity-100',
 									)}
 									aria-label={`Actions for ${conversation.title}`}
 								>
@@ -106,7 +124,10 @@ export function ConversationItem({
 						<DropdownMenuContent align="end" className="w-40">
 							<DropdownMenuItem
 								variant="destructive"
-								onClick={() => setIsDeleteDialogOpen(true)}
+								onClick={() => {
+									setDeleteError(null);
+									setIsDeleteDialogOpen(true);
+								}}
 							>
 								<Trash2 className="size-4" />
 								Delete
@@ -136,6 +157,15 @@ export function ConversationItem({
 							and all of its messages. This action cannot be undone.
 						</AlertDialogDescription>
 					</AlertDialogHeader>
+
+					{deleteError && (
+						<p
+							role="alert"
+							className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+						>
+							{deleteError}
+						</p>
+					)}
 
 					<AlertDialogFooter>
 						<AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>

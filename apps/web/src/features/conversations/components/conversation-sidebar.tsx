@@ -11,6 +11,7 @@ import { useConversations } from '../hooks/use-conversations';
 import { groupConversations } from '../utils/conversation-grouping';
 import { ConversationGroup } from './conversations-group';
 import { NewChatButton } from './new-chat-button';
+import { Folder, Folders } from 'lucide-react';
 
 interface ConversationSidebarProps {
 	activeConversationId?: string | null;
@@ -71,7 +72,7 @@ export function ConversationSidebar({
 					<Link
 						href={routes.projects.root}
 						className={cn(
-							'flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors',
+							'flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
 							isProjectsDashboard
 								? 'bg-sidebar-accent text-sidebar-accent-foreground'
 								: 'text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
@@ -79,21 +80,13 @@ export function ConversationSidebar({
 						aria-current={isProjectsDashboard ? 'page' : undefined}
 						onClick={onNavigate}
 					>
-						<svg
-							xmlns="http://www.w3.org/2000/svg"
-							width="17"
-							height="17"
-							viewBox="0 0 24 24"
-							fill="none"
-							stroke="currentColor"
-							strokeWidth="1.8"
-							strokeLinecap="round"
-							strokeLinejoin="round"
+						<Folders
 							aria-hidden="true"
-						>
-							<path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-							<path d="M3 10h18" />
-						</svg>
+							className={cn(
+								'size-4 shrink-0',
+								isProjectsDashboard ? 'text-brand' : 'text-muted-foreground',
+							)}
+						/>
 						<span>Projects</span>
 					</Link>
 
@@ -118,7 +111,7 @@ export function ConversationSidebar({
 									href={routes.projects.detail(project.id)}
 									title={project.name}
 									className={cn(
-										'flex min-w-0 items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm transition-colors',
+										'flex min-w-0 items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
 										activeProjectId === project.id
 											? 'bg-sidebar-accent font-medium text-sidebar-accent-foreground'
 											: 'text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
@@ -128,21 +121,15 @@ export function ConversationSidebar({
 									}
 									onClick={onNavigate}
 								>
-									<svg
-										xmlns="http://www.w3.org/2000/svg"
-										width="15"
-										height="15"
-										viewBox="0 0 24 24"
-										fill="none"
-										stroke="currentColor"
-										strokeWidth="1.8"
-										strokeLinecap="round"
-										strokeLinejoin="round"
+									<Folder
 										aria-hidden="true"
-										className="shrink-0"
-									>
-										<path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-									</svg>
+										className={cn(
+											'size-4 shrink-0',
+											activeProjectId === project.id
+												? 'text-brand'
+												: 'text-muted-foreground',
+										)}
+									/>
 									<span className="truncate">{project.name}</span>
 								</Link>
 							))}
@@ -155,7 +142,7 @@ export function ConversationSidebar({
 					</div>
 				</div>
 
-				<div className="mx-3 border-t" />
+				<div className="mx-3 border-t border-sidebar-border" />
 
 				<div className="px-2 pb-3 pt-2">
 					<div className="mb-2 px-2.5 text-xs font-medium text-muted-foreground">
