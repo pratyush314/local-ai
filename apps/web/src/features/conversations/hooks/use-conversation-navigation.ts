@@ -7,24 +7,28 @@ import { routes } from '@/lib/navigation/routes';
 import { getActiveConversationId } from '@/lib/navigation/route-matchers';
 import { useWorkspaceNavigation } from '@/lib/navigation/use-workspace-navigation';
 
-export function useConversationNavigation(onClose?: () => void) {
+interface UseConversationNavigationOptions {
+	onClose?: () => void;
+}
+
+export function useConversationNavigation({
+	onClose,
+}: UseConversationNavigationOptions = {}) {
 	const router = useRouter();
 
 	const { activeConversationId } = useWorkspaceNavigation();
 
+	const handleNewChat = useCallback(() => {
+		router.push(routes.chat.root);
+		onClose?.();
+	}, [router, onClose]);
+
 	const handleSelectConversation = useCallback(
 		(_conversationId: string) => {
-			// ConversationItem's Link performs navigation.
 			onClose?.();
 		},
 		[onClose],
 	);
-
-	const handleStartNewChat = useCallback(() => {
-		router.push(routes.chat.root);
-
-		onClose?.();
-	}, [router, onClose]);
 
 	const handleConversationDeleted = useCallback(
 		(conversationId: string) => {
@@ -43,8 +47,8 @@ export function useConversationNavigation(onClose?: () => void) {
 
 	return {
 		activeConversationId,
+		handleNewChat,
 		handleSelectConversation,
-		handleStartNewChat,
 		handleConversationDeleted,
 	};
 }

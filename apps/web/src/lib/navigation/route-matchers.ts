@@ -50,3 +50,23 @@ export function getActiveConversationId(pathname: string): string | null {
 		return null;
 	}
 }
+
+export function getActiveProjectConversationId(
+	pathname: string,
+): string | null {
+	if (!isProjectsRoute(pathname)) {
+		return null;
+	}
+
+	const segments = pathname.split('/').filter(Boolean);
+
+	if (segments.length !== 4 || segments[2] !== 'chat') {
+		return null;
+	}
+
+	try {
+		return decodeURIComponent(segments[3]);
+	} catch {
+		return null;
+	}
+}

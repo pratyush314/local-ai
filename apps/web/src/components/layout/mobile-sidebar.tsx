@@ -27,9 +27,11 @@ export function MobileSidebar() {
 	const {
 		activeConversationId,
 		handleSelectConversation,
-		handleStartNewChat,
+		handleNewChat,
 		handleConversationDeleted,
-	} = useConversationNavigation(handleClose);
+	} = useConversationNavigation({
+		onClose: handleClose,
+	});
 
 	return (
 		<Sheet open={open} onOpenChange={setOpen}>
@@ -41,23 +43,26 @@ export function MobileSidebar() {
 				<Menu />
 			</SheetTrigger>
 
-			<SheetContent side="left" className="w-72 p-0">
-				<SheetHeader className="h-14 border-b px-4">
+			<SheetContent
+				side="left"
+				className="flex h-full w-72 max-w-full flex-col gap-0 overflow-hidden p-0"
+			>
+				<SheetHeader className="flex h-14 shrink-0 justify-center border-b px-4">
 					<SheetTitle className="text-left">Local AI</SheetTitle>
 				</SheetHeader>
 
-				<div className="flex min-h-0 flex-1 flex-col">
-					<div className="min-h-0 flex-1">
+				<div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+					<div className="min-h-0 flex-1 overflow-hidden">
 						<ConversationSidebar
 							activeConversationId={activeConversationId}
 							onSelectConversation={handleSelectConversation}
-							onNewChat={handleStartNewChat}
+							onNewChat={handleNewChat}
 							onDeleteConversation={handleConversationDeleted}
 							onNavigate={handleClose}
 						/>
 					</div>
 
-					<div className="border-t p-3">
+					<div className="shrink-0 border-t p-3">
 						<SidebarFooter />
 					</div>
 				</div>

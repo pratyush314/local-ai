@@ -1,9 +1,8 @@
 'use client';
 
-import Link from 'next/link';
-import { useParams } from 'next/navigation';
-import { useCallback } from 'react';
 import { Plus } from 'lucide-react';
+import Link from 'next/link';
+import { useCallback } from 'react';
 
 import { ChatContent } from '@/features/chat/components/chats/chat-content';
 import { useChat } from '@/features/chat/hooks/use-chat';
@@ -14,17 +13,11 @@ import { useProjectChatRouting } from '@/features/projects/hooks/use-project-cha
 import { useWorkspaceDirectories } from '@/features/projects/hooks/use-workspace-directories';
 import { routes } from '@/lib/navigation/routes';
 
-interface ProjectDetailContentProps {
+interface ProjectWorkspaceProps {
 	projectId: string;
 }
 
-export default function ProjectDetailPage() {
-	const { projectId } = useParams<{ projectId: string }>();
-
-	return <ProjectDetailContent key={projectId} projectId={projectId} />;
-}
-
-function ProjectDetailContent({ projectId }: ProjectDetailContentProps) {
+export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 	const {
 		project,
 		isLoading: isProjectLoading,

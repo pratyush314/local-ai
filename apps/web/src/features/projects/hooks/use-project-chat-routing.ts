@@ -1,39 +1,42 @@
 'use client';
 
 import { useCallback } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 
-import { getActiveProjectId } from '@/lib/navigation/route-matchers';
+import {
+	getActiveProjectId,
+	getActiveProjectConversationId,
+} from '@/lib/navigation/route-matchers';
+import { routes } from '@/lib/navigation/routes';
 
 type HistoryMode = 'push' | 'replace';
 
 export function useProjectChatRouting(projectId: string) {
-	const searchParams = useSearchParams();
+	const pathname = usePathname();
 
-	const conversationId = searchParams.get('conversationId') || null;
+	const conversationId =
+		getActiveProjectId(pathname) === projectId
+			? getActiveProjectConversationId(pathname)
+			: null;
 
 	const updateConversationUrl = useCallback(
 		(nextConversationId: string | null, mode: HistoryMode) => {
-			const currentUrl = new URL(window.location.href);
+			const currentPathname = window.location.pathname;
 
-			if (getActiveProjectId(currentUrl.pathname) !== projectId) {
+			if (getActiveProjectId(currentPathname) !== projectId) {
 				return;
 			}
 
 			const currentConversationId =
-				currentUrl.searchParams.get('conversationId') || null;
+				getActiveProjectConversationId(currentPathname);
 
 			if (currentConversationId === nextConversationId) {
 				return;
 			}
 
-			if (nextConversationId) {
-				currentUrl.searchParams.set('conversationId', nextConversationId);
-			} else {
-				currentUrl.searchParams.delete('conversationId');
-			}
-
-			const href = currentUrl.pathname + currentUrl.search + currentUrl.hash;
+			const href = nextConversationId
+				? routes.projects.conversation(projectId, nextConversationId)
+				: routes.projects.detail(projectId);
 
 			if (mode === 'replace') {
 				window.history.replaceState(null, '', href);

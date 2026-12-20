@@ -4,9 +4,8 @@ import type { ReactNode } from 'react';
 
 import { ConversationSidebar } from '@/features/conversations/components/conversation-sidebar';
 import { useConversationNavigation } from '@/features/conversations/hooks/use-conversation-navigation';
-
 import { useWorkspaceNavigation } from '@/lib/navigation/use-workspace-navigation';
-import { AppShellProvider } from './app-shell-context';
+
 import { MobileSidebar } from './mobile-sidebar';
 import { SidebarFooter } from './sidebar-footer';
 
@@ -15,39 +14,32 @@ interface AppShellProps {
 }
 
 export function AppShell({ children }: AppShellProps) {
-	return (
-		<AppShellProvider>
-			<AppShellContent>{children}</AppShellContent>
-		</AppShellProvider>
-	);
-}
-
-function AppShellContent({ children }: AppShellProps) {
-	const { isChatPage, activeConversationId } = useWorkspaceNavigation();
+	const { isChatPage } = useWorkspaceNavigation();
 
 	const {
+		activeConversationId,
 		handleSelectConversation,
-		handleStartNewChat,
+		handleNewChat,
 		handleConversationDeleted,
 	} = useConversationNavigation();
 
 	return (
-		<div className="flex h-svh w-full overflow-hidden bg-background text-foreground">
-			<aside className="hidden w-64 shrink-0 border-r bg-sidebar md:flex md:flex-col">
+		<div className="flex h-svh min-h-0 w-full overflow-hidden bg-background text-foreground">
+			<aside className="hidden h-full w-64 shrink-0 flex-col border-r bg-sidebar md:flex">
 				<div className="flex h-14 shrink-0 items-center border-b px-4">
 					<span className="font-semibold tracking-tight">Local AI</span>
 				</div>
 
-				<div className="min-h-0 flex-1">
+				<div className="min-h-0 flex-1 overflow-hidden">
 					<ConversationSidebar
 						activeConversationId={activeConversationId}
 						onSelectConversation={handleSelectConversation}
-						onNewChat={handleStartNewChat}
+						onNewChat={handleNewChat}
 						onDeleteConversation={handleConversationDeleted}
 					/>
 				</div>
 
-				<div className="border-t p-3">
+				<div className="shrink-0 border-t p-3">
 					<SidebarFooter />
 				</div>
 			</aside>
