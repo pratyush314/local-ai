@@ -13,12 +13,7 @@ export const routes = {
 
 		detail: (projectId: string) => `/projects/${encodeURIComponent(projectId)}`,
 
-		conversation: (projectId: string, conversationId: string) => {
-			const params = new URLSearchParams({
-				conversationId,
-			});
-
-			return `/projects/${encodeURIComponent(projectId)}?${params.toString()}`;
-		},
+		conversation: (projectId: string, conversationId: string) =>
+			`/projects/${encodeURIComponent(projectId)}/chat/${encodeURIComponent(conversationId)}`,
 	},
 } as const;

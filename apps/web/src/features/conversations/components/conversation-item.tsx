@@ -31,6 +31,7 @@ interface ConversationItemProps {
 	active?: boolean;
 	onClick?: () => void;
 	onDelete?: () => void | Promise<void>;
+	href?: string;
 }
 
 export function ConversationItem({
@@ -38,6 +39,7 @@ export function ConversationItem({
 	active = false,
 	onClick,
 	onDelete,
+	href,
 }: ConversationItemProps) {
 	const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 	const [isDeleting, setIsDeleting] = useState(false);
@@ -53,6 +55,9 @@ export function ConversationItem({
 			await onDelete();
 
 			setIsDeleteDialogOpen(false);
+		} catch {
+			// Keep the dialog open.
+			// The sidebar mutation state displays the error.
 		} finally {
 			setIsDeleting(false);
 		}
@@ -68,7 +73,7 @@ export function ConversationItem({
 				)}
 			>
 				<Link
-					href={routes.chat.conversation(conversation.id)}
+					href={href ?? routes.chat.conversation(conversation.id)}
 					onClick={onClick}
 					className="flex min-w-0 flex-1 items-center gap-2 px-1.5 py-2 text-left"
 				>
