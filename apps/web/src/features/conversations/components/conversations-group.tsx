@@ -1,4 +1,5 @@
-import { Conversation } from '@local-ai/contracts';
+import type { Conversation } from '@local-ai/contracts';
+
 import { ConversationItem } from './conversation-item';
 
 interface ConversationGroupProps {
@@ -8,6 +9,7 @@ interface ConversationGroupProps {
 	onSelect?: (id: string) => void;
 	handleDeleteConversation: (conversationId: string) => Promise<void>;
 }
+
 export function ConversationGroup({
 	title,
 	conversations,
@@ -16,8 +18,8 @@ export function ConversationGroup({
 	handleDeleteConversation,
 }: ConversationGroupProps) {
 	return (
-		<section className="mb-5">
-			<h2 className="mb-1 px-2.5 text-xs font-medium text-muted-foreground">
+		<section className="mb-4 last:mb-0">
+			<h2 className="mb-1.5 px-2.5 text-xs font-medium text-muted-foreground">
 				{title}
 			</h2>
 
