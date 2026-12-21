@@ -1,35 +1,78 @@
 'use client';
 
-import { useTheme } from 'next-themes';
 import { useEffect, useState } from 'react';
-import { codeToHtml } from 'shiki';
+import { useTheme } from 'next-themes';
+
+import { normalizeLanguage } from './code-language';
 
 interface CodeHighlightProps {
 	code: string;
 	language: string;
+	isStreaming?: boolean;
 }
 
-export function CodeHighlight({ code, language }: CodeHighlightProps) {
-	const [html, setHtml] = useState<string | null>(null);
-	const { theme } = useTheme();
+interface HighlightResult {
+	code: string;
+	language: string;
+	theme: string;
+	html: string | null;
+}
+
+const MAX_HIGHLIGHT_LENGTH = 30_000;
+
+export function CodeHighlight({
+	code,
+	language,
+	isStreaming = false,
+}: CodeHighlightProps) {
+	const { resolvedTheme } = useTheme();
+
+	const normalizedLanguage = normalizeLanguage(language);
+
+	const theme = resolvedTheme === 'dark' ? 'github-dark' : 'github-light';
+
+	const [result, setResult] = useState<HighlightResult | null>(null);
+
+	const shouldHighlight =
+		!isStreaming &&
+		Boolean(resolvedTheme) &&
+		normalizedLanguage !== 'text' &&
+		code.length > 0 &&
+		code.length <= MAX_HIGHLIGHT_LENGTH;
 
 	useEffect(() => {
+		if (!shouldHighlight) {
+			return;
+		}
+
 		let cancelled = false;
 
 		const highlight = async () => {
-			try {
-				const result = await codeToHtml(code, {
-					lang: normalizeLanguage(language),
-					theme: theme === 'dark' ? 'github-dark' : 'github-light',
-				});
+			let html: string | null = null;
 
-				if (!cancelled) {
-					setHtml(result);
+			try {
+				const { codeToHtml } = await import('shiki');
+
+				if (cancelled) {
+					return;
 				}
+
+				html = await codeToHtml(code, {
+					lang: normalizedLanguage,
+					theme,
+				});
 			} catch {
-				if (!cancelled) {
-					setHtml(null);
-				}
+				// Unsupported languages and highlighting failures
+				// fall back to readable plain code.
+			}
+
+			if (!cancelled) {
+				setResult({
+					code,
+					language: normalizedLanguage,
+					theme,
+					html,
+				});
 			}
 		};
 
@@ -38,38 +81,30 @@ export function CodeHighlight({ code, language }: CodeHighlightProps) {
 		return () => {
 			cancelled = true;
 		};
-	}, [code, language, theme]);
+	}, [code, normalizedLanguage, theme, shouldHighlight]);
 
-	if (!html) {
+	const currentHtml =
+		shouldHighlight &&
+		result?.code === code &&
+		result.language === normalizedLanguage &&
+		result.theme === theme
+			? result.html
+			: null;
+
+	if (!currentHtml) {
 		return (
-			<pre className="overflow-x-auto p-4">
-				<code className="font-mono text-[13px] leading-6">{code}</code>
+			<pre className="min-w-max">
+				<code>{code}</code>
 			</pre>
 		);
 	}
 
 	return (
 		<div
-			className="overflow-x-auto p-4 text-[13px] leading-6"
-			dangerouslySetInnerHTML={{ __html: html }}
+			className="min-w-max"
+			dangerouslySetInnerHTML={{
+				__html: currentHtml,
+			}}
 		/>
 	);
-}
-
-function normalizeLanguage(language: string): string {
-	const aliases: Record<string, string> = {
-		js: 'javascript',
-		ts: 'typescript',
-		jsx: 'jsx',
-		tsx: 'tsx',
-		sh: 'shellscript',
-		bash: 'shellscript',
-		zsh: 'shellscript',
-		yml: 'yaml',
-		md: 'markdown',
-		text: 'text',
-		txt: 'text',
-	};
-
-	return aliases[language.toLowerCase()] ?? language.toLowerCase();
 }

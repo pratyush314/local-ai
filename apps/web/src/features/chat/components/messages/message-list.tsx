@@ -1,21 +1,21 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowDown } from 'lucide-react';
+import { useMemo } from 'react';
 
-import { Button } from '@/components/ui/button';
-
+import { useChatScroll } from '../../hooks/use-chat-scroll';
 import type { ChatMessage } from '../../types/chat.types';
+
+import { JumpToLatestButton } from '../buttons/jump-to-latest-button';
 import { MessageItem } from './message-item';
 
 interface MessageListProps {
 	messages: ChatMessage[];
 	isGenerating: boolean;
+
 	onEditMessage: (messageId: string, content: string) => void | Promise<void>;
+
 	onRegenerateMessage: (messageId: string) => void | Promise<void>;
 }
-
-const BOTTOM_THRESHOLD = 80;
 
 export function MessageList({
 	messages,
@@ -23,97 +23,62 @@ export function MessageList({
 	onEditMessage,
 	onRegenerateMessage,
 }: MessageListProps) {
-	const scrollContainerRef = useRef<HTMLDivElement>(null);
-	const bottomRef = useRef<HTMLDivElement>(null);
-	const shouldFollowRef = useRef(true);
+	const latestUserMessageId = useMemo(() => {
+		for (let index = messages.length - 1; index >= 0; index--) {
+			const message = messages[index];
 
-	const [showJumpToLatest, setShowJumpToLatest] = useState(false);
+			if (message.role === 'user') {
+				return message.id;
+			}
+		}
 
-	const isAtBottom = useCallback(() => {
-		const container = scrollContainerRef.current;
-
-		if (!container) return true;
-
-		const distanceFromBottom =
-			container.scrollHeight - container.scrollTop - container.clientHeight;
-
-		return distanceFromBottom <= BOTTOM_THRESHOLD;
-	}, []);
-
-	const handleScroll = useCallback(() => {
-		const atBottom = isAtBottom();
-
-		shouldFollowRef.current = atBottom;
-		setShowJumpToLatest((current) => {
-			const next = !atBottom;
-			return current === next ? current : next;
-		});
-	}, [isAtBottom]);
-
-	const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
-		bottomRef.current?.scrollIntoView({
-			behavior,
-			block: 'end',
-		});
-
-		shouldFollowRef.current = true;
-		setShowJumpToLatest(false);
-	}, []);
-
-	useEffect(() => {
-		const container = scrollContainerRef.current;
-
-		if (!container) return;
-
-		container.addEventListener('scroll', handleScroll, { passive: true });
-
-		return () => {
-			container.removeEventListener('scroll', handleScroll);
-		};
-	}, [handleScroll]);
-
-	useEffect(() => {
-		if (!shouldFollowRef.current) return;
-
-		bottomRef.current?.scrollIntoView({
-			behavior: 'auto',
-			block: 'end',
-		});
+		return null;
 	}, [messages]);
 
-	if (messages.length === 0) return null;
+	const { scrollContainerRef, contentRef, showJumpToLatest, jumpToLatest } =
+		useChatScroll({
+			latestUserMessageId,
+		});
 
 	return (
-		<div
-			ref={scrollContainerRef}
-			className="relative min-h-0 flex-1 overflow-y-auto"
-		>
-			<div className="pb-8 pt-4">
-				{messages.map((message) => (
-					<MessageItem
-						key={message.id}
-						message={message}
-						isGenerating={isGenerating}
-						onEditMessage={onEditMessage}
-						onRegenerateMessage={onRegenerateMessage}
-					/>
-				))}
-
-				<div ref={bottomRef} />
+		<div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+			<div
+				ref={scrollContainerRef}
+				role="region"
+				aria-label="Conversation messages"
+				tabIndex={0}
+				className="
+					min-h-0 min-w-0 flex-1
+					overflow-x-hidden overflow-y-auto
+					overscroll-contain scroll-auto
+					focus-visible:outline-none
+					focus-visible:ring-1
+					focus-visible:ring-inset
+					focus-visible:ring-ring
+				"
+			>
+				<div ref={contentRef} className="min-w-0 pb-12 pt-4">
+					{messages.map((message) => (
+						<MessageItem
+							key={message.id}
+							message={message}
+							isGenerating={isGenerating}
+							onEditMessage={onEditMessage}
+							onRegenerateMessage={onRegenerateMessage}
+						/>
+					))}
+				</div>
 			</div>
 
 			{showJumpToLatest && (
-				<div className="sticky bottom-4 z-10 flex justify-center">
-					<Button
-						type="button"
-						variant="secondary"
-						size="sm"
-						className="gap-1.5 rounded-full border bg-background/95 shadow-md backdrop-blur"
-						onClick={() => scrollToBottom('smooth')}
-					>
-						<ArrowDown className="size-3.5" />
-						Jump to latest
-					</Button>
+				<div
+					className="
+						pointer-events-none
+						absolute inset-x-0 bottom-4 z-10
+						flex justify-center px-4
+					"
+				>
+					<JumpToLatestButton onClick={jumpToLatest} />
 				</div>
 			)}
 		</div>

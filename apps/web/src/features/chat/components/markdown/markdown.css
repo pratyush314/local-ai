@@ -1,0 +1,239 @@
+@layer components {
+	.markdown-content {
+		min-width: 0;
+		font-size: 0.9375rem;
+		line-height: 1.8;
+		color: var(--foreground);
+		overflow-wrap: anywhere;
+	}
+
+	@media (min-width: 768px) {
+		.markdown-content {
+			font-size: 1rem;
+		}
+	}
+
+	/* Block spacing */
+
+	.markdown-content > * + * {
+		margin-top: 1rem;
+	}
+
+	/* Headings */
+
+	.markdown-content :is(h1, h2, h3, h4, h5, h6) {
+		font-weight: 600;
+		line-height: 1.4;
+		letter-spacing: -0.02em;
+		color: var(--foreground-strong);
+	}
+
+	.markdown-content h1 {
+		font-size: 1.5rem;
+		margin-top: 2rem;
+		margin-bottom: 0.75rem;
+	}
+
+	.markdown-content h2 {
+		font-size: 1.25rem;
+		margin-top: 1.75rem;
+		margin-bottom: 0.625rem;
+	}
+
+	.markdown-content h3 {
+		font-size: 1.125rem;
+		margin-top: 1.5rem;
+		margin-bottom: 0.5rem;
+	}
+
+	.markdown-content :is(h4, h5, h6) {
+		font-size: 1rem;
+		margin-top: 1.25rem;
+		margin-bottom: 0.5rem;
+	}
+
+	/* Emphasis */
+
+	.markdown-content strong {
+		font-weight: 600;
+		color: var(--foreground-strong);
+	}
+
+	.markdown-content em {
+		font-style: italic;
+	}
+
+	.markdown-content del {
+		color: var(--muted-foreground);
+	}
+
+	/* Lists */
+
+	.markdown-content :is(ul, ol) {
+		padding-inline-start: 1.5rem;
+	}
+
+	.markdown-content ul {
+		list-style-type: disc;
+	}
+
+	.markdown-content ol {
+		list-style-type: decimal;
+	}
+
+	.markdown-content li + li {
+		margin-top: 0.375rem;
+	}
+
+	.markdown-content li > :is(ul, ol) {
+		margin-top: 0.375rem;
+	}
+
+	.markdown-content ul ul {
+		list-style-type: circle;
+	}
+
+	.markdown-content ul ul ul {
+		list-style-type: square;
+	}
+
+	.markdown-content li::marker {
+		color: var(--muted-foreground);
+	}
+
+	.markdown-content li > p + p {
+		margin-top: 0.5rem;
+	}
+
+	/* GFM task lists */
+
+	.markdown-content .contains-task-list {
+		list-style: none;
+		padding-inline-start: 0.25rem;
+	}
+
+	.markdown-content .task-list-item {
+		list-style: none;
+	}
+
+	.markdown-content input[type='checkbox'] {
+		margin-inline-end: 0.5rem;
+		accent-color: var(--primary);
+	}
+
+	/* Links */
+
+	.markdown-content a {
+		color: var(--brand);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+		font-weight: 500;
+	}
+
+	.markdown-content a:hover {
+		text-decoration-thickness: 2px;
+	}
+
+	/* Blockquotes */
+
+	.markdown-content blockquote {
+		border-inline-start: 3px solid var(--brand);
+		padding: 0.25rem 0 0.25rem 1rem;
+		color: var(--muted-foreground);
+	}
+
+	.markdown-content blockquote > * + * {
+		margin-top: 0.75rem;
+	}
+
+	/* Horizontal rules */
+
+	.markdown-content hr {
+		margin-block: 1.75rem;
+		border: 0;
+		border-top: 1px solid var(--border);
+	}
+
+	/* Inline code */
+
+	.markdown-content .markdown-inline-code {
+		border: 1px solid var(--border);
+		border-radius: 4px;
+		background: var(--muted);
+		color: var(--foreground);
+		padding: 0.125rem 0.375rem;
+		font-family: var(--font-code), monospace;
+		font-size: 0.875em;
+		overflow-wrap: anywhere;
+	}
+
+	/* Tables */
+
+	.markdown-content .markdown-table-container {
+		max-width: 100%;
+		overflow-x: auto;
+		border: 1px solid var(--border);
+		border-radius: 0.625rem;
+	}
+
+	.markdown-content table {
+		width: 100%;
+		border-collapse: collapse;
+		font-size: 0.875rem;
+		line-height: 1.6;
+	}
+
+	.markdown-content :is(th, td) {
+		min-width: 100px;
+		padding: 0.75rem;
+		border-bottom: 1px solid var(--border);
+		vertical-align: top;
+	}
+
+	.markdown-content th {
+		background: var(--surface);
+		font-weight: 600;
+		color: var(--foreground-strong);
+		text-align: start;
+	}
+
+	.markdown-content tbody tr:last-child td {
+		border-bottom: 0;
+	}
+
+	.markdown-content tbody tr:hover {
+		background: var(--muted);
+	}
+
+	/* Code blocks */
+
+	.markdown-content .shiki {
+		margin: 0;
+		background: transparent !important;
+	}
+
+	.markdown-content .markdown-code-content pre {
+		font-family: var(--font-code), monospace;
+		font-size: 0.8125rem;
+		line-height: 1.75;
+		white-space: pre;
+		overflow-wrap: normal;
+		word-break: normal;
+		tab-size: 4;
+	}
+
+	.markdown-content .markdown-code-content code {
+		font-family: inherit;
+		font-size: inherit;
+	}
+
+	/* Boundary spacing */
+
+	.markdown-content > :first-child {
+		margin-top: 0;
+	}
+
+	.markdown-content > :last-child {
+		margin-bottom: 0;
+	}
+}

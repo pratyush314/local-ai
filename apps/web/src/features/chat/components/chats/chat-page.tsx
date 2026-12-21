@@ -57,6 +57,7 @@ export function ChatPage() {
 			<ChatHeader title={title} />
 
 			<ChatContent
+				conversationId={conversationId}
 				variant="global"
 				messages={messages}
 				isGenerating={isGenerating}
