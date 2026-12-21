@@ -4,14 +4,40 @@ import { useState } from 'react';
 
 import type { Project } from '@local-ai/contracts/project';
 
+import { Folder, HardDrive, Plus } from 'lucide-react';
+
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
+
 import { useProjects } from '../hooks/use-projects';
 import { useProjectActions } from '../hooks/use-project-actions';
 import { useWorkspaceSetup } from '../hooks/use-workspace-setup';
+import { useProjectFilters } from '../hooks/use-project-filters';
+
 import { CreateProjectDialog } from './create-project-dialog';
-import { ProjectCard } from './project-card';
+
+import { ProjectCard, type ProjectViewMode } from './project-card';
+
+import { ProjectToolbar } from './project-toolbar';
+import { ProjectEmptyState } from './project-empty-state';
+import { ProjectListSkeleton } from './project-list-skeleton';
 
 export function ProjectList() {
 	const { projects, isLoading, error, refreshProjects } = useProjects();
+
+	const [view, setView] = useState<ProjectViewMode>('grid');
+
+	const [actionError, setActionError] = useState<string | null>(null);
+
+	const {
+		search,
+		setSearch,
+		sortBy,
+		setSortBy,
+		filteredProjects,
+		clearSearch,
+		hasSearch,
+	} = useProjectFilters(projects);
 
 	const {
 		isCreating,
@@ -35,6 +61,12 @@ export function ProjectList() {
 		clearSetupForProject,
 	} = useWorkspaceSetup();
 
+	const isCreateDisabled =
+		isCreating || isSettingUpWorkspace || isUpdating || isDeleting;
+
+	const areProjectActionsDisabled =
+		isCreating || isUpdating || isDeleting || isSettingUpWorkspace;
+
 	async function handleCreate(
 		name: string,
 		folderPath: string | null,
@@ -47,17 +79,42 @@ export function ProjectList() {
 	}
 
 	async function handleRename(project: Project) {
-		const nextName = window.prompt('Enter the new project name:', project.name);
-
-		if (nextName === null || !nextName.trim()) {
+		if (areProjectActionsDisabled) {
 			return;
 		}
 
-		await updateProject(project.id, { name: nextName });
+		const nextName = window.prompt('Enter the new project name:', project.name);
+
+		if (nextName === null) {
+			return;
+		}
+
+		const trimmedName = nextName.trim();
+
+		if (!trimmedName || trimmedName.length > 120) {
+			setActionError('Project name must contain between 1 and 120 characters.');
+			return;
+		}
+
+		if (trimmedName === project.name) {
+			return;
+		}
+
+		setActionError(null);
+
+		try {
+			await updateProject(project.id, {
+				name: trimmedName,
+			});
+		} catch (error) {
+			setActionError(
+				error instanceof Error ? error.message : 'Unable to rename project.',
+			);
+		}
 	}
 
 	async function handleDelete(project: Project) {
-		if (isSettingUpWorkspace) {
+		if (areProjectActionsDisabled) {
 			return;
 		}
 
@@ -69,30 +126,84 @@ export function ProjectList() {
 			return;
 		}
 
-		await deleteProject(project.id);
+		setActionError(null);
 
-		clearSetupForProject(project.id);
+		try {
+			await deleteProject(project.id);
+			clearSetupForProject(project.id);
+		} catch (error) {
+			setActionError(
+				error instanceof Error ? error.message : 'Unable to delete project.',
+			);
+		}
 	}
 
 	return (
-		<section className="space-y-5">
-			<div className="flex items-center justify-between gap-4">
-				<div>
-					<h1 className="text-xl font-semibold">Projects</h1>
-					<p className="mt-1 text-sm text-muted-foreground">
-						Organize your work into projects.
+		<section className="space-y-6">
+			<header className="flex flex-wrap items-start justify-between gap-4">
+				<div className="min-w-0">
+					<h1 className="text-3xl font-semibold tracking-tight">Projects</h1>
+
+					<p className="mt-2 text-sm text-muted-foreground">
+						Organize your conversations and local workspaces.
 					</p>
 				</div>
 
-				<button
-					disabled={isCreating || isSettingUpWorkspace}
+				<Button
 					type="button"
+					disabled={isCreateDisabled}
 					onClick={() => setCreateDialogOpen(true)}
-					className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"
+					className="shrink-0 gap-2"
 				>
+					<Plus className="size-4" />
 					New project
-				</button>
-			</div>
+				</Button>
+			</header>
+
+			{actionError && (
+				<div
+					role="alert"
+					className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3"
+				>
+					<p className="text-sm text-destructive">{actionError}</p>
+
+					<Button
+						type="button"
+						variant="ghost"
+						size="sm"
+						onClick={() => setActionError(null)}
+					>
+						Dismiss
+					</Button>
+				</div>
+			)}
+
+			{!isLoading && !error && projects.length > 0 && (
+				<div
+					className="
+				flex flex-wrap items-center gap-4
+				rounded-xl border border-border
+				bg-card p-4
+			"
+				>
+					<div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-brand">
+						<Folder className="size-5" />
+					</div>
+
+					<div>
+						<p className="text-xs text-muted-foreground">Total projects</p>
+
+						<p className="mt-0.5 text-2xl font-semibold tabular-nums">
+							{projects.length}
+						</p>
+					</div>
+
+					<div className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
+						<HardDrive className="size-4" />
+						Stored locally
+					</div>
+				</div>
+			)}
 
 			{error && (
 				<div
@@ -197,35 +308,54 @@ export function ProjectList() {
 			)}
 
 			{isLoading ? (
-				<p className="py-10 text-center text-sm text-muted-foreground">
-					Loading projects...
-				</p>
-			) : projects.length === 0 ? (
-				<div className="rounded-xl border border-dashed border-border px-6 py-12 text-center">
-					<h2 className="font-medium">No projects yet</h2>
-
-					<p className="mt-2 text-sm text-muted-foreground">
-						Create your first project to get started.
-					</p>
-
-					<button
-						type="button"
-						onClick={() => setCreateDialogOpen(true)}
-						className="mt-4 rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground hover:opacity-90"
-					>
-						Create your first project
-					</button>
-				</div>
+				<ProjectListSkeleton view={view} />
+			) : error && projects.length === 0 ? null : projects.length === 0 ? (
+				<ProjectEmptyState
+					variant="empty"
+					disabled={isCreateDisabled}
+					onCreate={() => setCreateDialogOpen(true)}
+					onClearSearch={clearSearch}
+				/>
 			) : (
-				<div className="space-y-3">
-					{projects.map((project) => (
-						<ProjectCard
-							key={project.id}
-							project={project}
-							onRename={handleRename}
-							onDelete={handleDelete}
+				<div className="space-y-4">
+					<ProjectToolbar
+						search={search}
+						onSearchChange={setSearch}
+						sortBy={sortBy}
+						onSortChange={setSortBy}
+						view={view}
+						onViewChange={setView}
+						totalCount={projects.length}
+						filteredCount={filteredProjects.length}
+					/>
+
+					{hasSearch && filteredProjects.length === 0 ? (
+						<ProjectEmptyState
+							variant="search"
+							onCreate={() => setCreateDialogOpen(true)}
+							onClearSearch={clearSearch}
 						/>
-					))}
+					) : (
+						<div
+							className={cn(
+								'grid gap-4',
+								view === 'grid'
+									? 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-3'
+									: 'grid-cols-1',
+							)}
+						>
+							{filteredProjects.map((project) => (
+								<ProjectCard
+									key={project.id}
+									project={project}
+									view={view}
+									actionsDisabled={areProjectActionsDisabled}
+									onRename={handleRename}
+									onDelete={handleDelete}
+								/>
+							))}
+						</div>
+					)}
 				</div>
 			)}
 
