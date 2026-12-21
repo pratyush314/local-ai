@@ -70,6 +70,7 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 	}, [invalidateConversations]);
 
 	const {
+		conversationId: visibleConversationId,
 		messages,
 		title,
 		isGenerating,
@@ -306,6 +307,7 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 				</header>
 
 				<ChatContent
+					conversationId={visibleConversationId}
 					variant="project"
 					messages={messages}
 					isGenerating={isGenerating}
