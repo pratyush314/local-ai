@@ -9,6 +9,7 @@ import { ChatEmptyState } from './chat-empty-state';
 import { ChatInput } from './chat-input';
 
 interface ChatContentProps {
+	conversationId: string | null;
 	variant?: 'global' | 'project';
 	messages: Parameters<typeof MessageList>[0]['messages'];
 	isGenerating: boolean;
@@ -22,6 +23,7 @@ interface ChatContentProps {
 }
 
 export function ChatContent({
+	conversationId,
 	variant = 'global',
 	messages,
 	isGenerating,
@@ -72,6 +74,7 @@ export function ChatContent({
 				<ChatEmptyState variant={variant} />
 			) : (
 				<MessageList
+					key={conversationId ?? 'new-conversation'}
 					isGenerating={isGenerating}
 					messages={messages}
 					onEditMessage={editMessage}
