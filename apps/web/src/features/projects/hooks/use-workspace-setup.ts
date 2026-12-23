@@ -2,43 +2,23 @@
 
 import { useRef, useState } from 'react';
 
-import type {
-	WorkspaceContentIndexResult,
-	WorkspaceScanResult,
-} from '@local-ai/contracts/workspace';
-
 import {
 	useCreateWorkspaceDirectoryMutation,
 	useScanWorkspaceDirectoryMutation,
 	useIndexWorkspaceDirectoryMutation,
 } from '../queries/workspace.mutations';
 
-interface PendingWorkspaceSetup {
-	projectId: string;
-	projectName: string;
-	folderPath: string;
-	workspaceDirectoryId?: string;
-}
+import {
+	WORKSPACE_SETUP_LABELS,
+	WORKSPACE_SETUP_FAILURE_LABELS,
+} from '../constants/workspace-setup.constants';
 
-interface WorkspaceSetupResult {
-	scan: WorkspaceScanResult;
-	indexing: WorkspaceContentIndexResult;
-}
-
-type WorkspaceSetupStage =
-	| 'idle'
-	| 'registering'
-	| 'scanning'
-	| 'indexing'
-	| 'completed';
-
-const WORKSPACE_SETUP_LABELS: Record<WorkspaceSetupStage, string> = {
-	idle: '',
-	registering: 'Registering folder...',
-	scanning: 'Scanning workspace files...',
-	indexing: 'Indexing workspace content...',
-	completed: 'Workspace indexed successfully.',
-};
+import type {
+	PendingWorkspaceSetup,
+	WorkspaceSetupActiveStage,
+	WorkspaceSetupStage,
+	WorkspaceSetupState,
+} from '../types/workspace-setup.types';
 
 function getFolderName(path: string): string {
 	const segments = path.split(/[\\/]/).filter(Boolean);
@@ -54,18 +34,9 @@ export function useWorkspaceSetup() {
 
 	const { mutateAsync: indexDirectory } = useIndexWorkspaceDirectoryMutation();
 
-	const [pendingSetup, setPendingSetup] =
-		useState<PendingWorkspaceSetup | null>(null);
-
-	const [setupError, setSetupError] = useState<string | null>(null);
-
-	const [setupStage, setSetupStage] = useState<WorkspaceSetupStage>('idle');
-
-	const [setupResult, setSetupResult] = useState<WorkspaceSetupResult | null>(
-		null,
-	);
-
-	const [isSettingUpWorkspace, setIsSettingUpWorkspace] = useState(false);
+	const [state, setState] = useState<WorkspaceSetupState>({
+		status: 'idle',
+	});
 
 	const isRunningRef = useRef(false);
 
@@ -76,21 +47,26 @@ export function useWorkspaceSetup() {
 
 		isRunningRef.current = true;
 
-		setIsSettingUpWorkspace(true);
-		setSetupError(null);
-		setSetupResult(null);
-		setPendingSetup(setup);
-
 		let currentSetup = { ...setup };
 
-		let currentStage: WorkspaceSetupStage = 'idle';
+		let currentStage: WorkspaceSetupActiveStage =
+			currentSetup.workspaceDirectoryId ? 'scanning' : 'registering';
+
+		function updateStage(stage: WorkspaceSetupActiveStage) {
+			currentStage = stage;
+
+			setState({
+				status: 'running',
+				stage,
+				setup: { ...currentSetup },
+			});
+		}
 
 		try {
 			let directoryId = currentSetup.workspaceDirectoryId;
 
 			if (!directoryId) {
-				currentStage = 'registering';
-				setSetupStage(currentStage);
+				updateStage('registering');
 
 				const directory = await createDirectory({
 					projectId: currentSetup.projectId,
@@ -108,45 +84,47 @@ export function useWorkspaceSetup() {
 					...currentSetup,
 					workspaceDirectoryId: directoryId,
 				};
-
-				setPendingSetup(currentSetup);
 			}
 
-			currentStage = 'scanning';
-			setSetupStage(currentStage);
+			updateStage('scanning');
 
 			const scan = await scanDirectory({
 				projectId: currentSetup.projectId,
 				directoryId,
 			});
 
-			currentStage = 'indexing';
-			setSetupStage(currentStage);
+			updateStage('indexing');
 
 			const indexing = await indexDirectory({
 				projectId: currentSetup.projectId,
 				directoryId,
 			});
 
-			setSetupResult({
-				scan,
-				indexing,
+			setState({
+				status: 'completed',
+
+				setup: { ...currentSetup },
+
+				result: {
+					scan,
+					indexing,
+				},
 			});
-
-			setPendingSetup(null);
-			setSetupStage('completed');
 		} catch (error) {
-			setPendingSetup(currentSetup);
+			setState({
+				status: 'failed',
 
-			const fallbackMessage =
-				currentStage === 'registering'
-					? 'The project was created, but its folder could not be registered.'
-					: 'Workspace scanning or indexing failed.';
+				stage: currentStage,
 
-			setSetupError(error instanceof Error ? error.message : fallbackMessage);
+				setup: { ...currentSetup },
+
+				error:
+					error instanceof Error
+						? error.message
+						: WORKSPACE_SETUP_FAILURE_LABELS[currentStage],
+			});
 		} finally {
 			isRunningRef.current = false;
-			setIsSettingUpWorkspace(false);
 		}
 	}
 
@@ -155,6 +133,10 @@ export function useWorkspaceSetup() {
 		projectName: string,
 		folderPath: string,
 	): Promise<void> {
+		if (isRunningRef.current || state.status === 'failed') {
+			return;
+		}
+
 		await executeSetup({
 			projectId,
 			projectName,
@@ -163,11 +145,11 @@ export function useWorkspaceSetup() {
 	}
 
 	async function retrySetup(): Promise<void> {
-		if (!pendingSetup || isRunningRef.current) {
+		if (state.status !== 'failed' || isRunningRef.current) {
 			return;
 		}
 
-		await executeSetup(pendingSetup);
+		await executeSetup(state.setup);
 	}
 
 	function resetSetup(): void {
@@ -175,19 +157,49 @@ export function useWorkspaceSetup() {
 			return;
 		}
 
-		setPendingSetup(null);
-		setSetupError(null);
-		setSetupResult(null);
-		setSetupStage('idle');
+		setState({
+			status: 'idle',
+		});
 	}
 
 	function clearSetupForProject(projectId: string): void {
-		if (pendingSetup?.projectId === projectId) {
-			resetSetup();
+		if (isRunningRef.current) {
+			return;
 		}
+
+		setState((currentState) => {
+			if (
+				currentState.status !== 'idle' &&
+				currentState.setup.projectId === projectId
+			) {
+				return {
+					status: 'idle',
+				};
+			}
+
+			return currentState;
+		});
 	}
 
+	const isSettingUpWorkspace = state.status === 'running';
+
+	const pendingSetup =
+		state.status === 'running' || state.status === 'failed'
+			? state.setup
+			: null;
+
+	const setupError = state.status === 'failed' ? state.error : null;
+
+	const setupResult = state.status === 'completed' ? state.result : null;
+
+	const setupStage: WorkspaceSetupStage =
+		state.status === 'running' || state.status === 'failed'
+			? state.stage
+			: state.status;
+
 	return {
+		state,
+
 		pendingSetup,
 		setupError,
 		setupStage,

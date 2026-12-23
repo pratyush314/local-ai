@@ -24,6 +24,7 @@ import { ProjectListSkeleton } from './project-list-skeleton';
 
 import { RenameProjectDialog } from './rename-project-dialog';
 import { DeleteProjectDialog } from './delete-project-dialog';
+import { WorkspaceSetupPanel } from './workspace-setup/workspace-setup-panel';
 
 type ProjectDialogState =
 	| { type: 'closed' }
@@ -60,14 +61,13 @@ export function ProjectList() {
 	});
 
 	const {
-		resetSetup,
+		state: workspaceSetupState,
 		pendingSetup,
-		setupError,
-		setupResult,
 		setupStageLabel,
 		isSettingUpWorkspace,
 		registerFolder,
 		retrySetup,
+		resetSetup,
 		clearSetupForProject,
 	} = useWorkspaceSetup();
 
@@ -204,48 +204,11 @@ export function ProjectList() {
 				</div>
 			)}
 
-			{pendingSetup && setupError && (
-				<div
-					role="alert"
-					className="space-y-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm"
-				>
-					<div>
-						<p className="font-medium">
-							Project created, but workspace setup did not finish.
-						</p>
-
-						<p className="mt-1 text-muted-foreground">
-							{pendingSetup.projectName}: {setupError}
-						</p>
-
-						<p className="mt-1 break-all text-xs text-muted-foreground">
-							{pendingSetup.folderPath}
-						</p>
-					</div>
-
-					<button
-						type="button"
-						onClick={async () => await retrySetup()}
-						disabled={isSettingUpWorkspace}
-						className="font-medium underline disabled:opacity-50"
-					>
-						{isSettingUpWorkspace ? 'Working...' : 'Retry workspace setup'}
-					</button>
-					<Button
-						type="button"
-						variant="ghost"
-						size="sm"
-						disabled={isSettingUpWorkspace}
-						onClick={resetSetup}
-					>
-						Dismiss setup
-					</Button>
-					<p className="text-xs text-muted-foreground">
-						Dismissing setup keeps the existing project but clears the current
-						workspace setup retry.
-					</p>
-				</div>
-			)}
+			<WorkspaceSetupPanel
+				state={workspaceSetupState}
+				onRetry={retrySetup}
+				onDismiss={resetSetup}
+			/>
 
 			{isSettingUpWorkspace && (
 				<div
@@ -256,48 +219,6 @@ export function ProjectList() {
 					<p className="font-medium">{setupStageLabel}</p>
 					<p className="mt-1 text-muted-foreground">
 						This may take a while for larger workspaces. Keep this page open.
-					</p>
-				</div>
-			)}
-
-			{setupResult && (
-				<div className="space-y-2 rounded-lg border border-border p-4 text-sm">
-					<p className="font-medium">Workspace indexing completed</p>
-
-					<div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-						<div>
-							<p className="text-muted-foreground">Discovered</p>
-							<p className="text-lg font-semibold tabular-nums">
-								{setupResult.scan.discovered}
-							</p>
-						</div>
-
-						<div>
-							<p className="text-muted-foreground">Indexed</p>
-							<p className="text-lg font-semibold tabular-nums">
-								{setupResult.indexing.indexed}
-							</p>
-						</div>
-
-						<div>
-							<p className="text-muted-foreground">Skipped</p>
-							<p className="text-lg font-semibold tabular-nums">
-								{setupResult.scan.skipped}
-							</p>
-						</div>
-
-						<div>
-							<p className="text-muted-foreground">Failed</p>
-							<p className="text-lg font-semibold tabular-nums">
-								{setupResult.indexing.failed}
-							</p>
-						</div>
-					</div>
-
-					<p className="text-xs text-muted-foreground">
-						Added: {setupResult.scan.added} · Changed:{' '}
-						{setupResult.scan.changed} · Unchanged: {setupResult.scan.unchanged}{' '}
-						· Removed: {setupResult.scan.removed}
 					</p>
 				</div>
 			)}
