@@ -22,12 +22,19 @@ import { ProjectToolbar } from './project-toolbar';
 import { ProjectEmptyState } from './project-empty-state';
 import { ProjectListSkeleton } from './project-list-skeleton';
 
+import { RenameProjectDialog } from './rename-project-dialog';
+import { DeleteProjectDialog } from './delete-project-dialog';
+
+type ProjectDialogState =
+	| { type: 'closed' }
+	| { type: 'create' }
+	| { type: 'rename'; project: Project }
+	| { type: 'delete'; project: Project };
+
 export function ProjectList() {
 	const { projects, isLoading, error, refreshProjects } = useProjects();
 
 	const [view, setView] = useState<ProjectViewMode>('grid');
-
-	const [actionError, setActionError] = useState<string | null>(null);
 
 	const {
 		search,
@@ -48,9 +55,12 @@ export function ProjectList() {
 		deleteProject,
 	} = useProjectActions();
 
-	const [createDialogOpen, setCreateDialogOpen] = useState(false);
+	const [dialog, setDialog] = useState<ProjectDialogState>({
+		type: 'closed',
+	});
 
 	const {
+		resetSetup,
 		pendingSetup,
 		setupError,
 		setupResult,
@@ -61,11 +71,51 @@ export function ProjectList() {
 		clearSetupForProject,
 	} = useWorkspaceSetup();
 
+	const hasPendingWorkspaceSetup = pendingSetup !== null;
+
 	const isCreateDisabled =
-		isCreating || isSettingUpWorkspace || isUpdating || isDeleting;
+		isCreating ||
+		isSettingUpWorkspace ||
+		isUpdating ||
+		isDeleting ||
+		hasPendingWorkspaceSetup;
 
 	const areProjectActionsDisabled =
 		isCreating || isUpdating || isDeleting || isSettingUpWorkspace;
+
+	function closeDialog() {
+		setDialog({ type: 'closed' });
+	}
+
+	function openCreateDialog() {
+		if (isCreateDisabled || dialog.type !== 'closed') {
+			return;
+		}
+
+		setDialog({ type: 'create' });
+	}
+
+	function openRenameDialog(project: Project) {
+		if (areProjectActionsDisabled || dialog.type !== 'closed') {
+			return;
+		}
+
+		setDialog({
+			type: 'rename',
+			project,
+		});
+	}
+
+	function openDeleteDialog(project: Project) {
+		if (areProjectActionsDisabled || dialog.type !== 'closed') {
+			return;
+		}
+
+		setDialog({
+			type: 'delete',
+			project,
+		});
+	}
 
 	async function handleCreate(
 		name: string,
@@ -78,64 +128,14 @@ export function ProjectList() {
 		}
 	}
 
-	async function handleRename(project: Project) {
-		if (areProjectActionsDisabled) {
-			return;
-		}
-
-		const nextName = window.prompt('Enter the new project name:', project.name);
-
-		if (nextName === null) {
-			return;
-		}
-
-		const trimmedName = nextName.trim();
-
-		if (!trimmedName || trimmedName.length > 120) {
-			setActionError('Project name must contain between 1 and 120 characters.');
-			return;
-		}
-
-		if (trimmedName === project.name) {
-			return;
-		}
-
-		setActionError(null);
-
-		try {
-			await updateProject(project.id, {
-				name: trimmedName,
-			});
-		} catch (error) {
-			setActionError(
-				error instanceof Error ? error.message : 'Unable to rename project.',
-			);
-		}
+	async function handleRename(projectId: string, name: string): Promise<void> {
+		await updateProject(projectId, { name });
 	}
 
-	async function handleDelete(project: Project) {
-		if (areProjectActionsDisabled) {
-			return;
-		}
+	async function handleDelete(projectId: string): Promise<void> {
+		await deleteProject(projectId);
 
-		const confirmed = window.confirm(
-			`Delete project "${project.name}"? This cannot be undone.`,
-		);
-
-		if (!confirmed) {
-			return;
-		}
-
-		setActionError(null);
-
-		try {
-			await deleteProject(project.id);
-			clearSetupForProject(project.id);
-		} catch (error) {
-			setActionError(
-				error instanceof Error ? error.message : 'Unable to delete project.',
-			);
-		}
+		clearSetupForProject(projectId);
 	}
 
 	return (
@@ -152,31 +152,13 @@ export function ProjectList() {
 				<Button
 					type="button"
 					disabled={isCreateDisabled}
-					onClick={() => setCreateDialogOpen(true)}
+					onClick={openCreateDialog}
 					className="shrink-0 gap-2"
 				>
 					<Plus className="size-4" />
 					New project
 				</Button>
 			</header>
-
-			{actionError && (
-				<div
-					role="alert"
-					className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3"
-				>
-					<p className="text-sm text-destructive">{actionError}</p>
-
-					<Button
-						type="button"
-						variant="ghost"
-						size="sm"
-						onClick={() => setActionError(null)}
-					>
-						Dismiss
-					</Button>
-				</div>
-			)}
 
 			{!isLoading && !error && projects.length > 0 && (
 				<div
@@ -249,6 +231,19 @@ export function ProjectList() {
 					>
 						{isSettingUpWorkspace ? 'Working...' : 'Retry workspace setup'}
 					</button>
+					<Button
+						type="button"
+						variant="ghost"
+						size="sm"
+						disabled={isSettingUpWorkspace}
+						onClick={resetSetup}
+					>
+						Dismiss setup
+					</Button>
+					<p className="text-xs text-muted-foreground">
+						Dismissing setup keeps the existing project but clears the current
+						workspace setup retry.
+					</p>
 				</div>
 			)}
 
@@ -313,7 +308,7 @@ export function ProjectList() {
 				<ProjectEmptyState
 					variant="empty"
 					disabled={isCreateDisabled}
-					onCreate={() => setCreateDialogOpen(true)}
+					onCreate={openCreateDialog}
 					onClearSearch={clearSearch}
 				/>
 			) : (
@@ -332,7 +327,7 @@ export function ProjectList() {
 					{hasSearch && filteredProjects.length === 0 ? (
 						<ProjectEmptyState
 							variant="search"
-							onCreate={() => setCreateDialogOpen(true)}
+							onCreate={openCreateDialog}
 							onClearSearch={clearSearch}
 						/>
 					) : (
@@ -350,8 +345,8 @@ export function ProjectList() {
 									project={project}
 									view={view}
 									actionsDisabled={areProjectActionsDisabled}
-									onRename={handleRename}
-									onDelete={handleDelete}
+									onRename={openRenameDialog}
+									onDelete={openDeleteDialog}
 								/>
 							))}
 						</div>
@@ -359,20 +354,36 @@ export function ProjectList() {
 				</div>
 			)}
 
-			{(isUpdating || isDeleting) && (
-				<p className="text-xs text-muted-foreground" aria-live="polite">
-					Saving changes...
-				</p>
+			{dialog.type === 'create' && (
+				<CreateProjectDialog
+					open
+					isCreating={isCreating}
+					isProcessing={isSettingUpWorkspace}
+					processingLabel={setupStageLabel}
+					onClose={closeDialog}
+					onCreate={handleCreate}
+				/>
 			)}
 
-			<CreateProjectDialog
-				open={createDialogOpen}
-				isCreating={isCreating}
-				isProcessing={isSettingUpWorkspace}
-				processingLabel={setupStageLabel}
-				onClose={() => setCreateDialogOpen(false)}
-				onCreate={handleCreate}
-			/>
+			{dialog.type === 'rename' && (
+				<RenameProjectDialog
+					key={dialog.project.id}
+					project={dialog.project}
+					isUpdating={isUpdating}
+					onClose={closeDialog}
+					onRename={handleRename}
+				/>
+			)}
+
+			{dialog.type === 'delete' && (
+				<DeleteProjectDialog
+					key={dialog.project.id}
+					project={dialog.project}
+					isDeleting={isDeleting}
+					onClose={closeDialog}
+					onDelete={handleDelete}
+				/>
+			)}
 		</section>
 	);
 }
