@@ -1,6 +1,35 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
+
+import {
+	AlertCircle,
+	FolderCheck,
+	FolderOpen,
+	FolderPlus,
+	LoaderCircle,
+	X,
+} from 'lucide-react';
+
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+
+import {
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogFooter,
+	DialogHeader,
+	DialogTitle,
+} from '@/components/ui/dialog';
+
+import { selectWorkspaceFolder } from '../lib/folder-picker-api';
+
+import {
+	normalizeProjectName,
+	PROJECT_NAME_MAX_LENGTH,
+	validateProjectName,
+} from '../lib/project-validation';
 
 interface CreateProjectDialogProps {
 	open: boolean;
@@ -8,11 +37,8 @@ interface CreateProjectDialogProps {
 	isProcessing: boolean;
 	processingLabel: string;
 	onClose: () => void;
-	onCreate: (name: string, folderPath: string | null) => Promise<void>;
-}
 
-interface FolderPickerResponse {
-	path: string | null;
+	onCreate: (name: string, folderPath: string | null) => Promise<void>;
 }
 
 export function CreateProjectDialog({
@@ -24,43 +50,58 @@ export function CreateProjectDialog({
 	onCreate,
 }: CreateProjectDialogProps) {
 	const [name, setName] = useState('');
+
 	const [folderPath, setFolderPath] = useState<string | null>(null);
+
 	const [isPickingFolder, setIsPickingFolder] = useState(false);
+
+	const [isSubmitting, setIsSubmitting] = useState(false);
+
 	const [error, setError] = useState<string | null>(null);
 
-	if (!open) {
-		return null;
+	const nameInputRef = useRef<HTMLInputElement>(null);
+
+	const operationRef = useRef(false);
+
+	const isBusy = isCreating || isProcessing || isPickingFolder || isSubmitting;
+
+	function resetForm() {
+		setName('');
+		setFolderPath(null);
+		setError(null);
+	}
+
+	function handleClose() {
+		if (isBusy || operationRef.current) {
+			return;
+		}
+
+		resetForm();
+		onClose();
 	}
 
 	async function handleChooseFolder() {
+		if (isBusy || operationRef.current) {
+			return;
+		}
+
+		operationRef.current = true;
+
 		setIsPickingFolder(true);
 		setError(null);
 
 		try {
-			const response = await fetch('/api/companion/select-folder', {
-				method: 'POST',
-			});
+			const selectedPath = await selectWorkspaceFolder();
 
-			const result = (await response.json()) as
-				| FolderPickerResponse
-				| { message?: string };
-
-			if (!response.ok) {
-				throw new Error(
-					'message' in result && result.message
-						? result.message
-						: 'Unable to open the folder picker.',
-				);
-			}
-
-			if ('path' in result) {
-				setFolderPath(result.path);
+			if (selectedPath !== null) {
+				setFolderPath(selectedPath);
 			}
 		} catch (error) {
 			setError(
 				error instanceof Error ? error.message : 'Unable to select a folder.',
 			);
 		} finally {
+			operationRef.current = false;
 			setIsPickingFolder(false);
 		}
 	}
@@ -68,147 +109,240 @@ export function CreateProjectDialog({
 	async function handleSubmit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 
-		const trimmedName = name.trim();
-
-		if (!trimmedName) {
-			setError('Project name is required.');
+		if (isBusy || operationRef.current) {
 			return;
 		}
 
-		if (trimmedName.length > 120) {
-			setError('Project name cannot exceed 120 characters.');
+		const validationError = validateProjectName(name);
+
+		if (validationError) {
+			setError(validationError);
+			nameInputRef.current?.focus();
 			return;
 		}
 
+		operationRef.current = true;
+
+		setIsSubmitting(true);
 		setError(null);
 
 		try {
-			await onCreate(trimmedName, folderPath);
-			setName('');
-			setFolderPath(null);
+			await onCreate(normalizeProjectName(name), folderPath);
+
+			resetForm();
 			onClose();
 		} catch (error) {
 			setError(
 				error instanceof Error ? error.message : 'Unable to create project.',
 			);
+		} finally {
+			operationRef.current = false;
+			setIsSubmitting(false);
 		}
 	}
 
-	const isBusy = isCreating || isPickingFolder || isProcessing;
+	const submitLabel = isProcessing
+		? processingLabel || 'Setting up workspace...'
+		: isCreating || isSubmitting
+			? 'Creating project...'
+			: 'Create project';
 
 	return (
-		<div
-			className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-			role="presentation"
-			onMouseDown={(event) => {
-				if (event.target === event.currentTarget && !isBusy) {
-					onClose();
+		<Dialog
+			open={open}
+			onOpenChange={(nextOpen) => {
+				if (!nextOpen) {
+					handleClose();
 				}
 			}}
 		>
-			<div
-				role="dialog"
-				aria-modal="true"
-				aria-labelledby="create-project-title"
-				className="w-full max-w-md rounded-xl border border-border bg-background p-6 shadow-xl"
+			<DialogContent
+				className="max-w-lg"
+				showCloseButton={!isBusy}
+				initialFocus={nameInputRef}
 			>
-				<div className="mb-5">
-					<h2 id="create-project-title" className="text-lg font-semibold">
-						Create project
-					</h2>
+				<DialogHeader className="mb-6 pr-6">
+					<div className="mb-2 flex size-11 items-center justify-center rounded-lg bg-brand/10 text-brand">
+						<FolderPlus className="size-5" aria-hidden="true" />
+					</div>
 
-					<p className="mt-1 text-sm text-muted-foreground">
-						Create a project to organize your conversations and workspace.
-					</p>
-				</div>
+					<DialogTitle>Create project</DialogTitle>
 
-				<form onSubmit={handleSubmit}>
-					<label
-						htmlFor="project-name"
-						className="mb-2 block text-sm font-medium"
-					>
-						Project name
-					</label>
+					<DialogDescription>
+						Create a dedicated space for your conversations and local workspace
+						files.
+					</DialogDescription>
+				</DialogHeader>
 
-					<input
-						id="project-name"
-						autoFocus
-						maxLength={120}
-						value={name}
-						onChange={(event) => setName(event.target.value)}
-						placeholder="e.g. Local AI"
-						disabled={isBusy}
-						className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
-					/>
-
-					<div className="mt-4">
-						<label className="mb-2 block text-sm font-medium">
-							Project folder
-							<span className="ml-1 font-normal text-muted-foreground">
-								(optional)
-							</span>
+				<form onSubmit={handleSubmit} className="space-y-5" aria-busy={isBusy}>
+					<div className="space-y-2">
+						<label
+							htmlFor="create-project-name"
+							className="block text-sm font-medium"
+						>
+							Project name
 						</label>
 
-						<div className="flex items-center gap-2">
-							<button
-								type="button"
-								onClick={() => void handleChooseFolder()}
-								disabled={isBusy}
-								className="shrink-0 rounded-lg border border-border px-3 py-2 text-sm hover:bg-muted disabled:opacity-50"
-							>
-								{isPickingFolder ? 'Opening...' : 'Choose folder'}
-							</button>
+						<Input
+							ref={nameInputRef}
+							id="create-project-name"
+							value={name}
+							maxLength={PROJECT_NAME_MAX_LENGTH}
+							placeholder="e.g. Local AI"
+							disabled={isBusy}
+							onChange={(event) => {
+								setName(event.target.value);
+								setError(null);
+							}}
+							aria-describedby="create-project-name-length"
+						/>
 
-							<span
-								className="min-w-0 truncate text-xs text-muted-foreground"
-								title={folderPath ?? undefined}
-							>
-								{folderPath ?? 'No folder selected'}
-							</span>
-						</div>
-
-						{folderPath && (
-							<button
-								type="button"
-								onClick={() => setFolderPath(null)}
-								disabled={isBusy}
-								className="mt-2 text-xs text-muted-foreground underline hover:text-foreground"
-							>
-								Remove selected folder
-							</button>
-						)}
+						<p
+							id="create-project-name-length"
+							className="text-right text-xs tabular-nums text-muted-foreground"
+						>
+							{name.length}/{PROJECT_NAME_MAX_LENGTH}
+						</p>
 					</div>
 
-					{error && (
-						<p role="alert" className="mt-3 text-sm text-destructive">
-							{error}
-						</p>
+					<fieldset disabled={isBusy} className="min-w-0 space-y-2">
+						<legend className="mb-2 text-sm font-medium">
+							Workspace folder
+							<span className="ml-2 font-normal text-muted-foreground">
+								Optional
+							</span>
+						</legend>
+
+						{folderPath ? (
+							<div className="space-y-3 rounded-xl border border-border bg-surface p-4">
+								<div className="flex items-start gap-3">
+									<div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-brand">
+										<FolderCheck className="size-5" aria-hidden="true" />
+									</div>
+
+									<div className="min-w-0 flex-1">
+										<p className="text-sm font-medium">
+											Workspace folder selected
+										</p>
+
+										<p
+											title={folderPath}
+											className="mt-1 break-all font-mono text-xs text-muted-foreground"
+										>
+											{folderPath}
+										</p>
+									</div>
+
+									<Button
+										type="button"
+										variant="ghost"
+										size="icon"
+										disabled={isBusy}
+										aria-label="Remove selected folder"
+										onClick={() => setFolderPath(null)}
+										className="size-8 shrink-0"
+									>
+										<X className="size-4" />
+									</Button>
+								</div>
+
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									disabled={isBusy}
+									onClick={() => void handleChooseFolder()}
+								>
+									Change folder
+								</Button>
+							</div>
+						) : (
+							<div className="flex flex-col items-center rounded-xl border border-dashed border-border px-4 py-6 text-center">
+								<FolderOpen
+									className="mb-3 size-8 text-muted-foreground"
+									aria-hidden="true"
+								/>
+
+								<p className="text-sm font-medium">Choose a local folder</p>
+
+								<p className="mt-1 max-w-xs text-xs leading-relaxed text-muted-foreground">
+									Register and index workspace files for your project context.
+								</p>
+
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									disabled={isBusy}
+									onClick={() => void handleChooseFolder()}
+									className="mt-4"
+								>
+									{isPickingFolder ? (
+										<LoaderCircle className="size-4 motion-safe:animate-spin" />
+									) : (
+										<FolderOpen className="size-4" />
+									)}
+
+									{isPickingFolder ? 'Opening...' : 'Browse folders'}
+								</Button>
+							</div>
+						)}
+					</fieldset>
+
+					{isProcessing && (
+						<div
+							role="status"
+							className="rounded-lg border border-border bg-surface p-3"
+						>
+							<div className="flex items-center gap-2">
+								<LoaderCircle
+									className="size-4 shrink-0 text-brand motion-safe:animate-spin"
+									aria-hidden="true"
+								/>
+
+								<p className="text-sm font-medium">{processingLabel}</p>
+							</div>
+
+							<p className="mt-2 text-xs text-muted-foreground">
+								This may take a while for larger workspaces.
+							</p>
+						</div>
 					)}
 
-					<div className="mt-6 flex justify-end gap-2">
-						<button
+					{error && (
+						<div
+							role="alert"
+							className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
+						>
+							<AlertCircle
+								className="mt-0.5 size-4 shrink-0"
+								aria-hidden="true"
+							/>
+
+							<p className="min-w-0 wrap-break-word">{error}</p>
+						</div>
+					)}
+
+					<DialogFooter className="border-t border-border pt-5">
+						<Button
 							type="button"
+							variant="outline"
 							disabled={isBusy}
-							onClick={onClose}
-							className="rounded-lg border border-border px-4 py-2 text-sm hover:bg-muted disabled:opacity-50"
+							onClick={handleClose}
 						>
 							Cancel
-						</button>
+						</Button>
 
-						<button
-							type="submit"
-							disabled={isBusy || !name.trim()}
-							className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-						>
-							{isProcessing
-								? processingLabel
-								: isCreating
-									? 'Creating...'
-									: 'Create project'}
-						</button>
-					</div>
+						<Button type="submit" disabled={isBusy || !name.trim()}>
+							{(isCreating || isSubmitting || isProcessing) && (
+								<LoaderCircle className="size-4 motion-safe:animate-spin" />
+							)}
+
+							{submitLabel}
+						</Button>
+					</DialogFooter>
 				</form>
-			</div>
-		</div>
+			</DialogContent>
+		</Dialog>
 	);
 }
