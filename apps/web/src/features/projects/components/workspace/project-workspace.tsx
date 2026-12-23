@@ -1,26 +1,39 @@
 'use client';
 
-import { Plus } from 'lucide-react';
-import Link from 'next/link';
-import { useCallback } from 'react';
+import { Folder, MessageSquare, Plus, RefreshCw } from 'lucide-react';
+
+import { useCallback, useEffect, useState } from 'react';
+
+import { Button } from '@/components/ui/button';
 
 import { ChatContent } from '@/features/chat/components/chats/chat-content';
 import { useChat } from '@/features/chat/hooks/use-chat';
+
 import { useConversations } from '@/features/conversations/hooks/use-conversations';
 import { useInvalidateConversations } from '@/features/conversations/hooks/use-invalidate-conversations';
+
 import { useProject } from '@/features/projects/hooks/use-project';
 import { useProjectChatRouting } from '@/features/projects/hooks/use-project-chat-routing';
 import { useWorkspaceDirectories } from '@/features/projects/hooks/use-workspace-directories';
-import { routes } from '@/lib/navigation/routes';
+
+import { cn } from '@/lib/utils';
+
+import { ProjectWorkspaceError } from './project-workspace-error';
+import { ProjectWorkspaceHeader } from './project-workspace-header';
+import { ProjectWorkspaceLayout } from './project-workspace-layout';
+import { ProjectWorkspaceSkeleton } from './project-workspace-skeleton';
 
 interface ProjectWorkspaceProps {
 	projectId: string;
 }
 
 export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
+	const [isCompactContextOpen, setIsCompactContextOpen] = useState(false);
+
 	const {
 		project,
 		isLoading: isProjectLoading,
+		isFetching: isProjectFetching,
 		error: projectError,
 		refreshProject,
 	} = useProject(projectId);
@@ -43,6 +56,7 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 	const {
 		conversations,
 		isLoading: isConversationsLoading,
+		isFetching: isConversationsFetching,
 		error: conversationsError,
 		refresh: refreshConversations,
 	} = useConversations({
@@ -94,134 +108,151 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 		}
 
 		startNewChat();
+
+		setIsCompactContextOpen(false);
 	}, [isGenerating, startNewChat]);
 
 	const handleSelectConversation = useCallback(
 		(conversationId: string) => {
-			if (isGenerating || conversationId === activeConversationId) {
+			if (isGenerating) {
 				return;
 			}
 
-			selectConversation(conversationId);
+			if (conversationId !== activeConversationId) {
+				selectConversation(conversationId);
+			}
+
+			setIsCompactContextOpen(false);
 		},
 		[activeConversationId, isGenerating, selectConversation],
 	);
 
-	if (isProjectLoading) {
+	useEffect(() => {
+		const previousTitle = document.title;
+
+		const projectName = project?.name?.trim();
+
+		const conversationTitle = title?.trim();
+
+		if (!projectName) {
+			document.title = 'Project workspace | Local AI';
+		} else if (conversationTitle) {
+			document.title = `${conversationTitle} | ${projectName} | Local AI`;
+		} else {
+			document.title = `${projectName} | Local AI`;
+		}
+
+		return () => {
+			document.title = previousTitle;
+		};
+	}, [project?.name, title]);
+
+	if (isProjectLoading && !project) {
+		return <ProjectWorkspaceSkeleton />;
+	}
+
+	if (!project) {
 		return (
-			<div className="mx-auto w-full max-w-5xl p-6 md:p-8">
-				<p className="py-10 text-center text-sm text-muted-foreground">
-					Loading project...
-				</p>
-			</div>
+			<ProjectWorkspaceError
+				message={projectError ?? 'Project not found.'}
+				isRetrying={isProjectFetching}
+				onRetry={() => void refreshProject()}
+			/>
 		);
 	}
 
-	if (projectError || !project) {
-		return (
-			<div className="mx-auto w-full max-w-5xl space-y-4 p-6 md:p-8">
-				<Link
-					href={routes.projects.root}
-					className="text-sm text-muted-foreground hover:text-foreground"
-				>
-					← Back to projects
-				</Link>
+	const contextContent = (
+		<div className="min-w-0 divide-y divide-border">
+			<section className="space-y-3 p-4">
+				<div className="flex items-center justify-between gap-2">
+					<div className="flex min-w-0 items-center gap-2">
+						<Folder className="size-4 shrink-0 text-brand" aria-hidden="true" />
 
-				<div
-					role="alert"
-					className="rounded-lg border border-destructive/30 bg-destructive/5 p-4"
-				>
-					<p className="text-sm">{projectError ?? 'Project not found.'}</p>
-
-					<button
-						type="button"
-						onClick={() => void refreshProject()}
-						className="mt-3 text-sm font-medium underline"
-					>
-						Retry
-					</button>
-				</div>
-			</div>
-		);
-	}
-
-	return (
-		<div className="mx-auto w-full max-w-5xl space-y-8 p-6 md:p-8">
-			<div>
-				<Link
-					href={routes.projects.root}
-					className="text-sm text-muted-foreground hover:text-foreground"
-				>
-					← Back to projects
-				</Link>
-
-				<div className="mt-5">
-					<h1 className="text-2xl font-semibold">{project.name}</h1>
-
-					<p className="mt-2 text-sm text-muted-foreground">
-						Created {new Date(project.createdAt).toLocaleDateString()}
-					</p>
-				</div>
-			</div>
-
-			<section className="space-y-4">
-				<div className="flex items-center justify-between gap-4">
-					<div>
-						<h2 className="text-lg font-semibold">Workspace directories</h2>
-
-						<p className="mt-1 text-sm text-muted-foreground">
-							Local folders registered with this project.
-						</p>
+						<h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+							Workspace
+						</h3>
 					</div>
 
-					<button
+					<Button
 						type="button"
-						onClick={() => void refreshDirectories()}
+						variant="ghost"
+						size="icon-sm"
+						aria-label="Refresh workspace directories"
+						title="Refresh directories"
 						disabled={isDirectoriesFetching}
-						className="rounded-lg border border-border px-3 py-2 text-sm hover:bg-muted disabled:opacity-50"
+						onClick={() => void refreshDirectories()}
 					>
-						{isDirectoriesFetching ? 'Refreshing...' : 'Refresh'}
-					</button>
+						<RefreshCw
+							aria-hidden="true"
+							className={cn(
+								'size-3.5',
+								isDirectoriesFetching &&
+									'animate-spin motion-reduce:animate-none',
+							)}
+						/>
+					</Button>
 				</div>
 
-				{directoriesError ? (
+				{directoriesError && (
 					<div
 						role="alert"
-						className="rounded-lg border border-destructive/30 bg-destructive/5 p-4"
+						className="space-y-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3"
 					>
-						<p className="text-sm">{directoriesError}</p>
+						<p className="wrap-anywhere text-xs text-destructive">
+							{directoriesError}
+						</p>
 
-						<button
+						<Button
 							type="button"
+							variant="outline"
+							size="xs"
+							disabled={isDirectoriesFetching}
 							onClick={() => void refreshDirectories()}
-							className="mt-3 text-sm font-medium underline"
 						>
 							Retry
-						</button>
+						</Button>
 					</div>
-				) : isDirectoriesLoading ? (
-					<p className="py-8 text-center text-sm text-muted-foreground">
-						Loading workspace directories...
+				)}
+
+				{isDirectoriesLoading ? (
+					<p role="status" className="py-3 text-xs text-muted-foreground">
+						Loading directories...
 					</p>
 				) : directories.length === 0 ? (
-					<div className="rounded-xl border border-dashed border-border px-6 py-10 text-center">
-						<h3 className="font-medium">No workspace directories</h3>
+					!directoriesError && (
+						<div className="rounded-lg border border-dashed border-border p-3">
+							<p className="text-sm font-medium">No workspace directories</p>
 
-						<p className="mt-2 text-sm text-muted-foreground">
-							Register a local folder to give this project access to its
-							workspace files.
-						</p>
-					</div>
+							<p className="mt-1 text-xs leading-5 text-muted-foreground">
+								No local folders have been registered with this project.
+							</p>
+						</div>
+					)
 				) : (
-					<div className="space-y-3">
+					<div className="space-y-2">
 						{directories.map((directory) => (
 							<article
 								key={directory.id}
-								className="rounded-xl border border-border bg-card p-4"
+								className="min-w-0 rounded-lg border border-border bg-card p-3"
 							>
-								<h3 className="font-medium">{directory.name}</h3>
+								<div className="flex min-w-0 items-center gap-2">
+									<Folder
+										className="size-4 shrink-0 text-brand"
+										aria-hidden="true"
+									/>
 
-								<p className="mt-1 break-all font-mono text-xs text-muted-foreground">
+									<h4
+										className="truncate text-sm font-medium"
+										title={directory.name}
+									>
+										{directory.name}
+									</h4>
+								</div>
+
+								<p
+									className="mt-2 wrap-anywhere font-mono text-xs leading-5 text-muted-foreground"
+									title={directory.path}
+								>
 									{directory.path}
 								</p>
 							</article>
@@ -230,82 +261,175 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 				)}
 			</section>
 
-			<section className="space-y-4">
-				<div className="flex items-center justify-between gap-4">
-					<div>
-						<h2 className="text-lg font-semibold">Conversations</h2>
+			<section className="space-y-3 p-4">
+				<div className="flex items-center justify-between gap-2">
+					<div className="flex min-w-0 items-center gap-2">
+						<MessageSquare
+							className="size-4 shrink-0 text-brand"
+							aria-hidden="true"
+						/>
 
-						<p className="text-sm text-muted-foreground">
-							Chat with your project context.
-						</p>
+						<h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+							Conversations
+						</h3>
 					</div>
 
-					<button
+					<Button
 						type="button"
-						onClick={handleNewChat}
+						variant="ghost"
+						size="icon-sm"
 						disabled={isGenerating}
-						className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+						onClick={handleNewChat}
+						aria-label="New project conversation"
+						title="New project conversation"
 					>
-						<Plus className="size-4" />
-						New chat
-					</button>
+						<Plus className="size-4" aria-hidden="true" />
+					</Button>
 				</div>
 
-				{isConversationsLoading ? (
-					<p className="text-sm text-muted-foreground">
-						Loading conversations...
-					</p>
-				) : conversationsError ? (
-					<div role="alert" className="text-sm text-destructive">
-						{conversationsError}
+				{conversationsError && (
+					<div
+						role="alert"
+						className="space-y-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3"
+					>
+						<p className="wrap-anywhere text-xs text-destructive">
+							{conversationsError}
+						</p>
 
-						<button
+						<Button
 							type="button"
+							variant="outline"
+							size="xs"
+							disabled={isConversationsFetching}
 							onClick={() => void refreshConversations()}
-							className="ml-2 underline underline-offset-4"
 						>
 							Retry
-						</button>
+						</Button>
 					</div>
-				) : conversations.length === 0 ? (
-					<p className="text-sm text-muted-foreground">
-						No conversations yet. Start your first project conversation below.
+				)}
+
+				{isConversationsLoading ? (
+					<p role="status" className="py-3 text-xs text-muted-foreground">
+						Loading conversations...
 					</p>
+				) : conversations.length === 0 ? (
+					!conversationsError && (
+						<div className="rounded-lg border border-dashed border-border p-3">
+							<p className="text-sm font-medium">No conversations yet</p>
+
+							<p className="mt-1 text-xs leading-5 text-muted-foreground">
+								Start a conversation to explore your project.
+							</p>
+
+							<Button
+								type="button"
+								variant="outline"
+								size="sm"
+								className="mt-3 w-full"
+								disabled={isGenerating}
+								onClick={handleNewChat}
+							>
+								<Plus className="size-3.5" aria-hidden="true" />
+								New chat
+							</Button>
+						</div>
+					)
 				) : (
 					<div className="space-y-1">
-						{conversations.map((conversation) => (
-							<button
-								key={conversation.id}
-								type="button"
-								onClick={() => handleSelectConversation(conversation.id)}
-								disabled={isGenerating}
-								aria-pressed={activeConversationId === conversation.id}
-								className={`block w-full rounded-md px-3 py-2 text-left text-sm transition-colors hover:bg-accent disabled:cursor-not-allowed ${
-									activeConversationId === conversation.id
-										? 'bg-accent font-medium'
-										: ''
-								}`}
-							>
-								<span className="block truncate">
-									{conversation.title || 'New conversation'}
-								</span>
+						{conversations.map((conversation) => {
+							const isActive = activeConversationId === conversation.id;
 
-								<span className="mt-1 block text-xs text-muted-foreground">
-									{new Date(conversation.updatedAt).toLocaleString()}
-								</span>
-							</button>
-						))}
+							return (
+								<button
+									key={conversation.id}
+									type="button"
+									disabled={isGenerating}
+									aria-pressed={isActive}
+									onClick={() => handleSelectConversation(conversation.id)}
+									className={cn(
+										'block w-full min-w-0 rounded-lg px-3 py-2.5 text-left',
+										'transition-colors hover:bg-accent',
+										'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+										'disabled:cursor-not-allowed disabled:opacity-60',
+										isActive && 'bg-accent text-brand',
+									)}
+								>
+									<span className="block truncate text-sm font-medium">
+										{conversation.title || 'New conversation'}
+									</span>
+
+									<time
+										dateTime={conversation.updatedAt}
+										className="mt-1 block text-xs text-muted-foreground"
+									>
+										{new Date(conversation.updatedAt).toLocaleDateString()}
+									</time>
+								</button>
+							);
+						})}
 					</div>
 				)}
 			</section>
+		</div>
+	);
 
-			<section className="flex h-162.5 min-h-0 flex-col overflow-hidden rounded-lg border">
-				<header className="flex h-12 shrink-0 items-center border-b px-4">
-					<h2 className="truncate text-sm font-medium">
-						{title || 'New project conversation'}
-					</h2>
-				</header>
+	return (
+		<ProjectWorkspaceLayout
+			header={
+				<>
+					<ProjectWorkspaceHeader
+						projectName={project.name}
+						conversationTitle={title || null}
+						isGenerating={isGenerating}
+						isContextOpen={isCompactContextOpen}
+						contextControlsId="compact-project-context"
+						onNewChat={handleNewChat}
+						onToggleContext={() =>
+							setIsCompactContextOpen((current) => !current)
+						}
+					/>
 
+					{projectError && (
+						<div
+							role="alert"
+							className="
+							flex flex-wrap items-center
+							gap-2 border-b border-warning/30
+							bg-warning/5 px-4 py-2
+						"
+						>
+							<p className="min-w-0 flex-1 wrap-anywhere text-xs text-warning">
+								Couldn&apos;t refresh project details. Showing previously loaded
+								information.
+							</p>
+
+							<Button
+								type="button"
+								variant="ghost"
+								size="xs"
+								disabled={isProjectFetching}
+								onClick={() => void refreshProject()}
+							>
+								{isProjectFetching ? 'Retrying...' : 'Retry'}
+							</Button>
+						</div>
+					)}
+
+					<div
+						id="compact-project-context"
+						hidden={!isCompactContextOpen}
+						className="
+						max-h-[35dvh] overflow-y-auto
+						overscroll-contain border-b
+						border-border bg-surface
+						xl:hidden
+					"
+					>
+						{isCompactContextOpen && contextContent}
+					</div>
+				</>
+			}
+			chat={
 				<ChatContent
 					conversationId={visibleConversationId}
 					variant="project"
@@ -319,7 +443,8 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 					editMessage={editMessage}
 					regenerateMessage={regenerateMessage}
 				/>
-			</section>
-		</div>
+			}
+			context={contextContent}
+		/>
 	);
 }

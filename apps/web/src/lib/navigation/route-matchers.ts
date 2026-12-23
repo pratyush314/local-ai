@@ -13,6 +13,25 @@ export function isProjectsRoute(pathname: string): boolean {
 	);
 }
 
+export function isProjectWorkspaceRoute(pathname: string): boolean {
+	if (!isProjectsRoute(pathname)) {
+		return false;
+	}
+
+	const segments = pathname.split('/').filter(Boolean);
+
+	if (!getActiveProjectId(pathname)) {
+		return false;
+	}
+
+	return (
+		segments.length === 2 ||
+		(segments.length === 4 &&
+			segments[2] === 'chat' &&
+			Boolean(getActiveProjectConversationId(pathname)))
+	);
+}
+
 export function getActiveProjectId(pathname: string): string | null {
 	if (!isProjectsRoute(pathname)) {
 		return null;

@@ -2,20 +2,21 @@
 
 import type { ReactNode } from 'react';
 
+import { Cpu } from 'lucide-react';
+
 import { ConversationSidebar } from '@/features/conversations/components/conversation-sidebar';
 import { useConversationNavigation } from '@/features/conversations/hooks/use-conversation-navigation';
 import { useWorkspaceNavigation } from '@/lib/navigation/use-workspace-navigation';
 
 import { MobileSidebar } from './mobile-sidebar';
 import { SidebarFooter } from './sidebar-footer';
-import { Cpu } from 'lucide-react';
 
 interface AppShellProps {
 	children: ReactNode;
 }
 
 export function AppShell({ children }: AppShellProps) {
-	const { isChatPage } = useWorkspaceNavigation();
+	const { isFullHeightPage } = useWorkspaceNavigation();
 
 	const {
 		activeConversationId,
@@ -25,8 +26,16 @@ export function AppShell({ children }: AppShellProps) {
 	} = useConversationNavigation();
 
 	return (
-		<div className="flex h-svh min-h-0 w-full overflow-hidden bg-background text-foreground">
-			<aside className="hidden h-full w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:flex">
+		<div className="flex h-dvh min-h-0 w-full overflow-hidden bg-background text-foreground">
+			<aside
+				aria-label="Application sidebar"
+				className="
+					hidden h-full w-64 shrink-0
+					flex-col border-r border-sidebar-border
+					bg-sidebar text-sidebar-foreground
+					md:flex
+				"
+			>
 				<div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-sidebar-border px-4">
 					<div className="flex size-8 items-center justify-center rounded-lg bg-elevated text-brand">
 						<Cpu className="size-4" aria-hidden="true" />
@@ -52,7 +61,7 @@ export function AppShell({ children }: AppShellProps) {
 			</aside>
 
 			<main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-				{!isChatPage && (
+				{!isFullHeightPage && (
 					<header className="flex h-14 shrink-0 items-center gap-2 border-b px-3 md:hidden">
 						<MobileSidebar />
 
@@ -62,7 +71,7 @@ export function AppShell({ children }: AppShellProps) {
 
 				<div
 					className={
-						isChatPage
+						isFullHeightPage
 							? 'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden'
 							: 'min-h-0 min-w-0 flex-1 overflow-y-auto'
 					}

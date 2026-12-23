@@ -8,17 +8,30 @@ import {
 	getActiveProjectConversationId,
 	isChatRoute,
 	isProjectsRoute,
+	isProjectWorkspaceRoute,
 } from './route-matchers';
 
 export function useWorkspaceNavigation() {
 	const pathname = usePathname();
 
+	const isChatPage = isChatRoute(pathname);
+
+	const isProjectsPage = isProjectsRoute(pathname);
+
+	const isProjectWorkspacePage = isProjectWorkspaceRoute(pathname);
+
+	const isFullHeightPage = isChatPage || isProjectWorkspacePage;
+
 	return {
 		pathname,
 
-		isChatPage: isChatRoute(pathname),
+		isChatPage,
 
-		isProjectsPage: isProjectsRoute(pathname),
+		isProjectsPage,
+
+		isProjectWorkspacePage,
+
+		isFullHeightPage,
 
 		activeConversationId: getActiveConversationId(pathname),
 
