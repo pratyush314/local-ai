@@ -13,14 +13,15 @@ import { useProjects } from '../hooks/use-projects';
 import { useProjectActions } from '../hooks/use-project-actions';
 import { useWorkspaceSetup } from '../hooks/use-workspace-setup';
 import { useProjectFilters } from '../hooks/use-project-filters';
+import { useProjectOperationLock } from '../hooks/use-project-operation-lock';
 
 import { CreateProjectDialog } from './create-project-dialog';
-
 import { ProjectCard, type ProjectViewMode } from './project-card';
-
 import { ProjectToolbar } from './project-toolbar';
 import { ProjectEmptyState } from './project-empty-state';
 import { ProjectListSkeleton } from './project-list-skeleton';
+import { ProjectQueryError } from './project-query-error';
+import { ProjectRefreshStatus } from './project-refresh-status';
 
 import { RenameProjectDialog } from './rename-project-dialog';
 import { DeleteProjectDialog } from './delete-project-dialog';
@@ -33,7 +34,18 @@ type ProjectDialogState =
 	| { type: 'delete'; project: Project };
 
 export function ProjectList() {
-	const { projects, isLoading, error, refreshProjects } = useProjects();
+	const {
+		projects,
+		hasData,
+		isPending,
+		isFetching,
+		isPaused,
+		isInitialError,
+		isRefreshError,
+		isRefreshing,
+		error,
+		refreshProjects,
+	} = useProjects();
 
 	const [view, setView] = useState<ProjectViewMode>('grid');
 
@@ -56,6 +68,8 @@ export function ProjectList() {
 		deleteProject,
 	} = useProjectActions();
 
+	const { isLocked, runExclusive } = useProjectOperationLock();
+
 	const [dialog, setDialog] = useState<ProjectDialogState>({
 		type: 'closed',
 	});
@@ -71,24 +85,26 @@ export function ProjectList() {
 		clearSetupForProject,
 	} = useWorkspaceSetup();
 
+	const [operationError, setOperationError] = useState<string | null>(null);
+
 	const hasPendingWorkspaceSetup = pendingSetup !== null;
 
-	const isCreateDisabled =
-		isCreating ||
-		isSettingUpWorkspace ||
-		isUpdating ||
-		isDeleting ||
-		hasPendingWorkspaceSetup;
+	const isOperationBusy =
+		isLocked || isCreating || isUpdating || isDeleting || isSettingUpWorkspace;
 
-	const areProjectActionsDisabled =
-		isCreating || isUpdating || isDeleting || isSettingUpWorkspace;
+	const isCreateDisabled =
+		!hasData || isOperationBusy || hasPendingWorkspaceSetup;
+
+	const areProjectActionsDisabled = isOperationBusy;
+
+	const isDialogOpen = dialog.type !== 'closed';
 
 	function closeDialog() {
 		setDialog({ type: 'closed' });
 	}
 
 	function openCreateDialog() {
-		if (isCreateDisabled || dialog.type !== 'closed') {
+		if (isCreateDisabled || isDialogOpen) {
 			return;
 		}
 
@@ -96,7 +112,7 @@ export function ProjectList() {
 	}
 
 	function openRenameDialog(project: Project) {
-		if (areProjectActionsDisabled || dialog.type !== 'closed') {
+		if (areProjectActionsDisabled || isDialogOpen) {
 			return;
 		}
 
@@ -107,7 +123,7 @@ export function ProjectList() {
 	}
 
 	function openDeleteDialog(project: Project) {
-		if (areProjectActionsDisabled || dialog.type !== 'closed') {
+		if (areProjectActionsDisabled || isDialogOpen) {
 			return;
 		}
 
@@ -121,25 +137,70 @@ export function ProjectList() {
 		name: string,
 		folderPath: string | null,
 	): Promise<void> {
-		const project = await createProject({ name });
+		await runExclusive(async () => {
+			const project = await createProject({
+				name,
+			});
 
-		if (folderPath) {
-			await registerFolder(project.id, project.name, folderPath);
-		}
+			if (folderPath) {
+				await registerFolder(project.id, project.name, folderPath);
+			}
+		});
 	}
 
 	async function handleRename(projectId: string, name: string): Promise<void> {
-		await updateProject(projectId, { name });
+		await runExclusive(async () => {
+			await updateProject(projectId, {
+				name,
+			});
+		});
 	}
 
 	async function handleDelete(projectId: string): Promise<void> {
-		await deleteProject(projectId);
+		await runExclusive(async () => {
+			await deleteProject(projectId);
 
-		clearSetupForProject(projectId);
+			clearSetupForProject(projectId);
+		});
+	}
+
+	async function handleRetrySetup(): Promise<void> {
+		if (isOperationBusy || isDialogOpen) {
+			return;
+		}
+
+		setOperationError(null);
+
+		try {
+			await runExclusive(retrySetup);
+		} catch (error) {
+			setOperationError(
+				error instanceof Error
+					? error.message
+					: 'Unable to retry workspace setup.',
+			);
+		}
+	}
+
+	function handleDismissSetup() {
+		if (isOperationBusy || isDialogOpen) {
+			return;
+		}
+
+		setOperationError(null);
+		resetSetup();
+	}
+
+	function handleRefreshProjects() {
+		if (isFetching) {
+			return;
+		}
+
+		void refreshProjects();
 	}
 
 	return (
-		<section className="space-y-6">
+		<section className="min-w-0 space-y-6">
 			<header className="flex flex-wrap items-start justify-between gap-4">
 				<div className="min-w-0">
 					<h1 className="text-3xl font-semibold tracking-tight">Projects</h1>
@@ -155,21 +216,27 @@ export function ProjectList() {
 					onClick={openCreateDialog}
 					className="shrink-0 gap-2"
 				>
-					<Plus className="size-4" />
+					<Plus className="size-4" aria-hidden="true" />
 					New project
 				</Button>
 			</header>
 
-			{!isLoading && !error && projects.length > 0 && (
+			{hasData && (
 				<div
 					className="
-				flex flex-wrap items-center gap-4
-				rounded-xl border border-border
-				bg-card p-4
-			"
+						flex flex-wrap items-center gap-4
+						rounded-xl border border-border
+						bg-card p-4
+					"
 				>
-					<div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-brand">
-						<Folder className="size-5" />
+					<div
+						className="
+							flex size-11 shrink-0 items-center
+							justify-center rounded-lg
+							bg-brand/10 text-brand
+						"
+					>
+						<Folder className="size-5" aria-hidden="true" />
 					</div>
 
 					<div>
@@ -181,59 +248,82 @@ export function ProjectList() {
 					</div>
 
 					<div className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
-						<HardDrive className="size-4" />
+						<HardDrive className="size-4" aria-hidden="true" />
 						Stored locally
 					</div>
 				</div>
 			)}
 
-			{error && (
+			{isRefreshError && (
+				<ProjectQueryError
+					variant="refresh"
+					message={error ?? 'Unable to refresh projects.'}
+					isRetrying={isFetching}
+					onRetry={handleRefreshProjects}
+				/>
+			)}
+
+			{isPaused && (
+				<div
+					role="status"
+					className="
+						rounded-lg border border-warning/30
+						bg-warning/5 p-3 text-sm text-warning
+					"
+				>
+					Project requests are paused. Waiting for the connection to become
+					available.
+				</div>
+			)}
+
+			{operationError && (
 				<div
 					role="alert"
-					className="flex items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm"
+					className="
+						flex flex-wrap items-center
+						justify-between gap-3
+						rounded-lg border border-destructive/30
+						bg-destructive/5 p-3
+						text-sm text-destructive
+					"
 				>
-					<p>{error}</p>
+					<p className="min-w-0 wrap-anywhere">{operationError}</p>
 
-					<button
+					<Button
 						type="button"
-						onClick={() => void refreshProjects()}
-						className="shrink-0 font-medium underline"
+						variant="ghost"
+						size="sm"
+						onClick={() => setOperationError(null)}
 					>
-						Retry
-					</button>
+						Dismiss
+					</Button>
 				</div>
 			)}
 
 			<WorkspaceSetupPanel
 				state={workspaceSetupState}
-				onRetry={retrySetup}
-				onDismiss={resetSetup}
+				onRetry={handleRetrySetup}
+				onDismiss={handleDismissSetup}
 			/>
 
-			{isSettingUpWorkspace && (
-				<div
-					role="status"
-					aria-live="polite"
-					className="rounded-lg border border-border p-3 text-sm"
-				>
-					<p className="font-medium">{setupStageLabel}</p>
-					<p className="mt-1 text-muted-foreground">
-						This may take a while for larger workspaces. Keep this page open.
-					</p>
-				</div>
-			)}
-
-			{isLoading ? (
+			{isInitialError ? (
+				<ProjectQueryError
+					variant="initial"
+					message={error ?? 'Unable to load projects.'}
+					isRetrying={isFetching}
+					onRetry={handleRefreshProjects}
+				/>
+			) : isPending && !hasData ? (
 				<ProjectListSkeleton view={view} />
-			) : error && projects.length === 0 ? null : projects.length === 0 ? (
+			) : hasData && projects.length === 0 ? (
 				<ProjectEmptyState
 					variant="empty"
 					disabled={isCreateDisabled}
 					onCreate={openCreateDialog}
 					onClearSearch={clearSearch}
 				/>
-			) : (
-				<div className="space-y-4">
+			) : hasData ? (
+				<div className="min-w-0 space-y-4">
 					<ProjectToolbar
 						search={search}
 						onSearchChange={setSearch}
@@ -245,6 +335,8 @@ export function ProjectList() {
 						filteredCount={filteredProjects.length}
 					/>
 
+					<ProjectRefreshStatus isRefreshing={isRefreshing} />
+
 					{hasSearch && filteredProjects.length === 0 ? (
 						<ProjectEmptyState
 							variant="search"
@@ -254,7 +346,7 @@ export function ProjectList() {
 					) : (
 						<div
 							className={cn(
-								'grid gap-4',
+								'grid min-w-0 gap-4',
 								view === 'grid'
 									? 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-3'
 									: 'grid-cols-1',
@@ -273,7 +365,7 @@ export function ProjectList() {
 						</div>
 					)}
 				</div>
-			)}
+			) : null}
 
 			{dialog.type === 'create' && (
 				<CreateProjectDialog
