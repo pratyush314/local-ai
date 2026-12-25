@@ -1,8 +1,8 @@
 'use client';
 
-import { Folder, MessageSquare, Plus, RefreshCw } from 'lucide-react';
+import { Folder, RefreshCw } from 'lucide-react';
 
-import { useCallback, useEffect, useId, useRef } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 
@@ -18,7 +18,12 @@ import { useWorkspaceDirectories } from '@/features/projects/hooks/use-workspace
 
 import { cn } from '@/lib/utils';
 
+import {
+	getActiveProjectConversationId,
+	getActiveProjectId,
+} from '@/lib/navigation/route-matchers';
 import { useProjectContextPanel } from '../../hooks/use-project-context-panel';
+import { ProjectConversations } from '../context/project-conversations';
 import { ProjectWorkspaceError } from './project-workspace-error';
 import { ProjectWorkspaceHeader } from './project-workspace-header';
 import { ProjectWorkspaceLayout } from './project-workspace-layout';
@@ -32,6 +37,12 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 	const contextId = useId();
 
 	const contextToggleRef = useRef<HTMLButtonElement>(null);
+
+	const [conversationSearch, setConversationSearch] = useState('');
+
+	const [isDeletingConversation, setIsDeletingConversation] = useState(false);
+
+	const conversationDeletionLockRef = useRef(false);
 
 	const {
 		isDesktop,
@@ -66,13 +77,26 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 		selectConversation,
 		startNewChat,
 	} = useProjectChatRouting(projectId);
-
 	const {
 		conversations,
-		isLoading: isConversationsLoading,
+
+		hasData: hasConversationsData,
+
+		isPending: isConversationsPending,
+
 		isFetching: isConversationsFetching,
+
+		isPaused: isConversationsPaused,
+
+		isInitialError: isConversationsInitialError,
+
+		isRefreshError: isConversationsRefreshError,
+
 		error: conversationsError,
+
 		refresh: refreshConversations,
+
+		removeConversation,
 	} = useConversations({
 		scope: {
 			type: 'project',
@@ -116,6 +140,8 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 		projectId,
 	});
 
+	const areConversationActionsDisabled = isGenerating || isDeletingConversation;
+
 	const handleCloseDesktopContext = useCallback(() => {
 		closeContext();
 
@@ -134,9 +160,8 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 		},
 		[openContext, closeMobileContext],
 	);
-
 	const handleNewChat = useCallback(() => {
-		if (isGenerating) {
+		if (isGenerating || conversationDeletionLockRef.current) {
 			return;
 		}
 
@@ -147,7 +172,7 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 
 	const handleSelectConversation = useCallback(
 		(conversationId: string) => {
-			if (isGenerating) {
+			if (isGenerating || conversationDeletionLockRef.current) {
 				return;
 			}
 
@@ -161,6 +186,66 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 			activeConversationId,
 			isGenerating,
 			selectConversation,
+			closeMobileContext,
+		],
+	);
+
+	const handleDeleteConversation = useCallback(
+		async (conversationId: string) => {
+			if (isGenerating) {
+				throw new Error('Stop generation before deleting a conversation.');
+			}
+
+			if (conversationDeletionLockRef.current) {
+				throw new Error('Another conversation operation is in progress.');
+			}
+
+			const belongsToProject = conversations.some(
+				(conversation) =>
+					conversation.id === conversationId &&
+					conversation.projectId === projectId,
+			);
+
+			if (!belongsToProject) {
+				throw new Error(
+					'This conversation does not belong to the current project.',
+				);
+			}
+
+			conversationDeletionLockRef.current = true;
+
+			setIsDeletingConversation(true);
+
+			try {
+				await removeConversation(conversationId);
+
+				const currentPathname = window.location.pathname;
+
+				const currentProjectId = getActiveProjectId(currentPathname);
+
+				const currentConversationId =
+					getActiveProjectConversationId(currentPathname);
+
+				if (
+					currentProjectId === projectId &&
+					currentConversationId === conversationId
+				) {
+					startNewChat();
+
+					closeMobileContext();
+				}
+			} finally {
+				conversationDeletionLockRef.current = false;
+
+				setIsDeletingConversation(false);
+			}
+		},
+		[
+			isGenerating,
+			conversations,
+			projectId,
+			removeConversation,
+			startNewChat,
 			closeMobileContext,
 		],
 	);
@@ -299,115 +384,24 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 				)}
 			</section>
 
-			<section className="space-y-3 p-4">
-				<div className="flex items-center justify-between gap-2">
-					<div className="flex min-w-0 items-center gap-2">
-						<MessageSquare
-							className="size-4 shrink-0 text-brand"
-							aria-hidden="true"
-						/>
-
-						<h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-							Conversations
-						</h3>
-					</div>
-
-					<Button
-						type="button"
-						variant="ghost"
-						size="icon-sm"
-						disabled={isGenerating}
-						onClick={handleNewChat}
-						aria-label="New project conversation"
-						title="New project conversation"
-					>
-						<Plus className="size-4" aria-hidden="true" />
-					</Button>
-				</div>
-
-				{conversationsError && (
-					<div
-						role="alert"
-						className="space-y-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3"
-					>
-						<p className="wrap-anywhere text-xs text-destructive">
-							{conversationsError}
-						</p>
-
-						<Button
-							type="button"
-							variant="outline"
-							size="xs"
-							disabled={isConversationsFetching}
-							onClick={() => void refreshConversations()}
-						>
-							Retry
-						</Button>
-					</div>
-				)}
-
-				{isConversationsLoading ? (
-					<p role="status" className="py-3 text-xs text-muted-foreground">
-						Loading conversations...
-					</p>
-				) : conversations.length === 0 ? (
-					!conversationsError && (
-						<div className="rounded-lg border border-dashed border-border p-3">
-							<p className="text-sm font-medium">No conversations yet</p>
-
-							<p className="mt-1 text-xs leading-5 text-muted-foreground">
-								Start a conversation to explore your project.
-							</p>
-
-							<Button
-								type="button"
-								variant="outline"
-								size="sm"
-								className="mt-3 w-full"
-								disabled={isGenerating}
-								onClick={handleNewChat}
-							>
-								<Plus className="size-3.5" aria-hidden="true" />
-								New chat
-							</Button>
-						</div>
-					)
-				) : (
-					<div className="space-y-1">
-						{conversations.map((conversation) => {
-							const isActive = activeConversationId === conversation.id;
-
-							return (
-								<button
-									key={conversation.id}
-									type="button"
-									disabled={isGenerating}
-									aria-pressed={isActive}
-									onClick={() => handleSelectConversation(conversation.id)}
-									className={cn(
-										'block w-full min-w-0 rounded-lg px-3 py-2.5 text-left',
-										'transition-colors hover:bg-accent',
-										'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-										'disabled:cursor-not-allowed disabled:opacity-60',
-										isActive && 'bg-accent text-brand',
-									)}
-								>
-									<span className="block truncate text-sm font-medium">
-										{conversation.title || 'New conversation'}
-									</span>
-
-									<time
-										dateTime={conversation.updatedAt}
-										className="mt-1 block text-xs text-muted-foreground"
-									>
-										{new Date(conversation.updatedAt).toLocaleDateString()}
-									</time>
-								</button>
-							);
-						})}
-					</div>
-				)}
-			</section>
+			<ProjectConversations
+				conversations={conversations}
+				activeConversationId={activeConversationId}
+				search={conversationSearch}
+				hasData={hasConversationsData}
+				isPending={isConversationsPending}
+				isFetching={isConversationsFetching}
+				isPaused={isConversationsPaused}
+				isInitialError={isConversationsInitialError}
+				isRefreshError={isConversationsRefreshError}
+				error={conversationsError}
+				disabled={areConversationActionsDisabled}
+				onSearchChange={setConversationSearch}
+				onNewChat={handleNewChat}
+				onSelectConversation={handleSelectConversation}
+				onDeleteConversation={handleDeleteConversation}
+				onRefresh={() => void refreshConversations()}
+			/>
 		</div>
 	);
 
@@ -424,7 +418,7 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 					<ProjectWorkspaceHeader
 						projectName={project.name}
 						conversationTitle={title || null}
-						isGenerating={isGenerating}
+						isGenerating={areConversationActionsDisabled}
 						isDesktop={isDesktop}
 						isContextOpen={isContextOpen}
 						contextControlsId={contextId}
@@ -469,10 +463,26 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 					isLoadingConversation={isLoadingConversation}
 					loadError={loadError}
 					clearLoadError={clearLoadError}
-					sendMessage={sendMessage}
+					sendMessage={(content) => {
+						if (!conversationDeletionLockRef.current) {
+							void sendMessage(content);
+						}
+					}}
 					stopGeneration={stopGeneration}
-					editMessage={editMessage}
-					regenerateMessage={regenerateMessage}
+					editMessage={async (...args) => {
+						if (conversationDeletionLockRef.current) {
+							throw new Error('A conversation operation is in progress.');
+						}
+
+						await editMessage(...args);
+					}}
+					regenerateMessage={async (...args) => {
+						if (conversationDeletionLockRef.current) {
+							throw new Error('A conversation operation is in progress.');
+						}
+
+						await regenerateMessage(...args);
+					}}
 				/>
 			}
 			context={contextContent}

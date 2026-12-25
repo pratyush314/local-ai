@@ -13,46 +13,76 @@ function startOfDay(date: Date): number {
 	).getTime();
 }
 
+function daysBefore(date: Date, days: number): number {
+	return new Date(
+		date.getFullYear(),
+		date.getMonth(),
+		date.getDate() - days,
+	).getTime();
+}
+
+function getUpdatedTimestamp(conversation: Conversation): number {
+	const timestamp = new Date(conversation.updatedAt).getTime();
+
+	return Number.isFinite(timestamp) ? timestamp : 0;
+}
+
 export function groupConversations(
 	conversations: Conversation[],
+	now: Date = new Date(),
 ): ConversationGroup[] {
-	const now = new Date();
-
 	const today = startOfDay(now);
 
-	const yesterday = today - 24 * 60 * 60 * 1000;
+	const yesterday = daysBefore(now, 1);
 
-	const sevenDaysAgo = today - 7 * 24 * 60 * 60 * 1000;
+	const sevenDaysAgo = daysBefore(now, 7);
 
-	const groups: Record<string, Conversation[]> = {
-		Today: [],
-		Yesterday: [],
-		'Previous 7 days': [],
-		Older: [],
-	};
+	const groups: ConversationGroup[] = [
+		{
+			title: 'Today',
+			conversations: [],
+		},
+		{
+			title: 'Yesterday',
+			conversations: [],
+		},
+		{
+			title: 'Previous 7 days',
+			conversations: [],
+		},
+		{
+			title: 'Older',
+			conversations: [],
+		},
+	];
 
 	const sorted = [...conversations].sort(
-		(a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+		(a, b) =>
+			getUpdatedTimestamp(b) - getUpdatedTimestamp(a) ||
+			a.id.localeCompare(b.id),
 	);
 
 	for (const conversation of sorted) {
-		const conversationDay = startOfDay(new Date(conversation.updatedAt));
+		const updatedAt = new Date(conversation.updatedAt);
 
-		if (conversationDay === today) {
-			groups.Today.push(conversation);
+		const conversationDay = startOfDay(updatedAt);
+
+		if (!Number.isFinite(conversationDay)) {
+			groups[3].conversations.push(conversation);
+
+			continue;
+		}
+
+		if (conversationDay >= today) {
+			groups[0].conversations.push(conversation);
 		} else if (conversationDay === yesterday) {
-			groups.Yesterday.push(conversation);
+			groups[1].conversations.push(conversation);
 		} else if (conversationDay >= sevenDaysAgo) {
-			groups['Previous 7 days'].push(conversation);
+			groups[2].conversations.push(conversation);
 		} else {
-			groups.Older.push(conversation);
+			groups[3].conversations.push(conversation);
 		}
 	}
 
-	return Object.entries(groups)
-		.filter(([, items]) => items.length > 0)
-		.map(([title, items]) => ({
-			title,
-			conversations: items,
-		}));
+	return groups.filter((group) => group.conversations.length > 0);
 }
