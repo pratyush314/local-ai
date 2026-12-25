@@ -12,6 +12,7 @@ import { groupConversations } from '../utils/conversation-grouping';
 import { ConversationGroup } from './conversations-group';
 import { NewChatButton } from './new-chat-button';
 import { Folder, Folders } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
 interface ConversationSidebarProps {
 	activeConversationId?: string | null;
@@ -36,10 +37,18 @@ export function ConversationSidebar({
 
 	const isProjectsDashboard = pathname === routes.projects.root;
 
-	const { conversations, isLoading, error, deleteError, removeConversation } =
-		useConversations({
-			scope: { type: 'global' },
-		});
+	const {
+		conversations,
+		hasData,
+		isPending,
+		isFetching,
+		isInitialError,
+		isRefreshError,
+		removeConversation,
+		refresh,
+	} = useConversations({
+		scope: { type: 'global' },
+	});
 
 	const {
 		projects,
@@ -149,35 +158,55 @@ export function ConversationSidebar({
 						Recent conversations
 					</div>
 
-					{deleteError && (
+					{isRefreshError && (
 						<div
 							role="alert"
-							className="mb-2 rounded-md border border-destructive/30 bg-destructive/5 px-2.5 py-2 text-xs text-destructive"
+							className="mb-2 space-y-2 rounded-md border border-warning/30 bg-warning/5 px-2.5 py-2"
 						>
-							Unable to delete conversation. Please try again.
+							<p className="text-xs text-warning">
+								Couldn&apos;t refresh conversations. Showing cached history.
+							</p>
+
+							<Button
+								type="button"
+								variant="ghost"
+								size="xs"
+								disabled={isFetching}
+								onClick={() => void refresh()}
+							>
+								Retry
+							</Button>
 						</div>
 					)}
 
-					{isLoading && (
-						<div className="px-2.5 py-2 text-xs text-muted-foreground">
+					{isInitialError ? (
+						<div role="alert" className="space-y-2 px-2.5 py-2">
+							<p className="text-xs text-destructive">
+								Failed to load conversations.
+							</p>
+
+							<Button
+								type="button"
+								variant="outline"
+								size="xs"
+								disabled={isFetching}
+								onClick={() => void refresh()}
+							>
+								Retry
+							</Button>
+						</div>
+					) : isPending && !hasData ? (
+						<p
+							role="status"
+							className="px-2.5 py-2 text-xs text-muted-foreground"
+						>
 							Loading conversations...
-						</div>
-					)}
-
-					{!isLoading && error && (
-						<div className="px-2.5 py-2 text-xs text-destructive">
-							Failed to load conversations.
-						</div>
-					)}
-
-					{!isLoading && !error && conversations.length === 0 && (
-						<div className="px-2.5 py-2 text-xs text-muted-foreground">
+						</p>
+					) : hasData && conversations.length === 0 ? (
+						<p className="px-2.5 py-2 text-xs text-muted-foreground">
 							No conversations yet.
-						</div>
-					)}
-
-					{!isLoading &&
-						!error &&
+						</p>
+					) : (
 						groups.map((group) => (
 							<ConversationGroup
 								key={group.title}
@@ -187,7 +216,8 @@ export function ConversationSidebar({
 								onSelect={onSelectConversation}
 								handleDeleteConversation={handleDeleteConversation}
 							/>
-						))}
+						))
+					)}
 				</div>
 			</div>
 		</div>
