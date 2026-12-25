@@ -1,15 +1,35 @@
+'use client';
+
 import type { ReactNode } from 'react';
+
+import { ProjectContextPanel } from './project-context-panel';
+import { ProjectContextSheet } from './project-context-sheet';
 
 interface ProjectWorkspaceLayoutProps {
 	header: ReactNode;
 	chat: ReactNode;
 	context: ReactNode;
+
+	contextId: string;
+
+	isDesktop: boolean;
+	isDesktopContextOpen: boolean;
+	isMobileContextOpen: boolean;
+
+	onCloseDesktopContext: () => void;
+	onMobileContextOpenChange: (open: boolean) => void;
 }
 
 export function ProjectWorkspaceLayout({
 	header,
 	chat,
 	context,
+	contextId,
+	isDesktop,
+	isDesktopContextOpen,
+	isMobileContextOpen,
+	onCloseDesktopContext,
+	onMobileContextOpenChange,
 }: ProjectWorkspaceLayoutProps) {
 	return (
 		<div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
@@ -26,24 +46,26 @@ export function ProjectWorkspaceLayout({
 					{chat}
 				</section>
 
-				<aside
-					aria-label="Project context"
-					className="
-						hidden min-h-0 w-80 shrink-0
-						flex-col overflow-hidden
-						border-l border-border
-						bg-surface xl:flex
-					"
-				>
-					<div className="flex h-12 shrink-0 items-center border-b border-border px-4">
-						<h2 className="text-sm font-semibold">Project context</h2>
-					</div>
-
-					<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+				{isDesktop && (
+					<ProjectContextPanel
+						id={contextId}
+						isOpen={isDesktopContextOpen}
+						onClose={onCloseDesktopContext}
+					>
 						{context}
-					</div>
-				</aside>
+					</ProjectContextPanel>
+				)}
 			</div>
+
+			{!isDesktop && (
+				<ProjectContextSheet
+					id={contextId}
+					open={isMobileContextOpen}
+					onOpenChange={onMobileContextOpenChange}
+				>
+					{context}
+				</ProjectContextSheet>
+			)}
 		</div>
 	);
 }
