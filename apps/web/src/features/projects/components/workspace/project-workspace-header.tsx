@@ -1,5 +1,7 @@
 'use client';
 
+import type { Ref } from 'react';
+
 import {
 	ArrowLeft,
 	Folder,
@@ -22,8 +24,11 @@ interface ProjectWorkspaceHeaderProps {
 
 	isGenerating: boolean;
 
+	isDesktop: boolean;
 	isContextOpen: boolean;
 	contextControlsId: string;
+
+	contextToggleRef?: Ref<HTMLButtonElement>;
 
 	onNewChat: () => void;
 	onToggleContext: () => void;
@@ -33,12 +38,18 @@ export function ProjectWorkspaceHeader({
 	projectName,
 	conversationTitle,
 	isGenerating,
+	isDesktop,
 	isContextOpen,
 	contextControlsId,
+	contextToggleRef,
 	onNewChat,
 	onToggleContext,
 }: ProjectWorkspaceHeaderProps) {
 	const displayTitle = conversationTitle?.trim() || 'New project conversation';
+
+	const contextLabel = isContextOpen
+		? 'Hide project context'
+		: 'Show project context';
 
 	return (
 		<header
@@ -118,7 +129,10 @@ export function ProjectWorkspaceHeader({
 							? 'Stop generation before starting a new chat'
 							: 'New project conversation'
 					}
-					className="size-8 gap-1.5 px-0 sm:w-auto sm:px-3"
+					className="
+						size-8 gap-1.5 px-0
+						sm:w-auto sm:px-3
+					"
 				>
 					<Plus className="size-4" aria-hidden="true" />
 
@@ -126,19 +140,22 @@ export function ProjectWorkspaceHeader({
 				</Button>
 
 				<Button
+					ref={contextToggleRef}
 					type="button"
 					variant="ghost"
 					size="icon-sm"
-					aria-label={
-						isContextOpen ? 'Hide project context' : 'Show project context'
-					}
-					title={
-						isContextOpen ? 'Hide project context' : 'Show project context'
-					}
+					aria-label={contextLabel}
+					title={contextLabel}
 					aria-expanded={isContextOpen}
-					aria-controls={contextControlsId}
+					aria-controls={
+						isDesktop || isContextOpen ? contextControlsId : undefined
+					}
+					aria-haspopup={isDesktop ? undefined : 'dialog'}
 					onClick={onToggleContext}
-					className={cn('xl:hidden', isContextOpen && 'bg-accent text-brand')}
+					className={cn(
+						'shrink-0 text-muted-foreground',
+						isContextOpen && 'bg-accent text-brand',
+					)}
 				>
 					{isContextOpen ? (
 						<PanelRightClose className="size-4" aria-hidden="true" />

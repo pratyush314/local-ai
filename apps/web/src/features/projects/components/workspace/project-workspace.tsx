@@ -2,7 +2,7 @@
 
 import { Folder, MessageSquare, Plus, RefreshCw } from 'lucide-react';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useRef } from 'react';
 
 import { Button } from '@/components/ui/button';
 
@@ -18,6 +18,7 @@ import { useWorkspaceDirectories } from '@/features/projects/hooks/use-workspace
 
 import { cn } from '@/lib/utils';
 
+import { useProjectContextPanel } from '../../hooks/use-project-context-panel';
 import { ProjectWorkspaceError } from './project-workspace-error';
 import { ProjectWorkspaceHeader } from './project-workspace-header';
 import { ProjectWorkspaceLayout } from './project-workspace-layout';
@@ -28,7 +29,20 @@ interface ProjectWorkspaceProps {
 }
 
 export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
-	const [isCompactContextOpen, setIsCompactContextOpen] = useState(false);
+	const contextId = useId();
+
+	const contextToggleRef = useRef<HTMLButtonElement>(null);
+
+	const {
+		isDesktop,
+		isOpen: isContextOpen,
+		isDesktopOpen,
+		isMobileOpen,
+		openContext,
+		closeContext,
+		toggleContext,
+		closeMobileContext,
+	} = useProjectContextPanel();
 
 	const {
 		project,
@@ -102,6 +116,25 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 		projectId,
 	});
 
+	const handleCloseDesktopContext = useCallback(() => {
+		closeContext();
+
+		contextToggleRef.current?.focus({
+			preventScroll: true,
+		});
+	}, [closeContext]);
+
+	const handleMobileContextOpenChange = useCallback(
+		(open: boolean) => {
+			if (open) {
+				openContext();
+			} else {
+				closeMobileContext();
+			}
+		},
+		[openContext, closeMobileContext],
+	);
+
 	const handleNewChat = useCallback(() => {
 		if (isGenerating) {
 			return;
@@ -109,8 +142,8 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 
 		startNewChat();
 
-		setIsCompactContextOpen(false);
-	}, [isGenerating, startNewChat]);
+		closeMobileContext();
+	}, [isGenerating, startNewChat, closeMobileContext]);
 
 	const handleSelectConversation = useCallback(
 		(conversationId: string) => {
@@ -122,9 +155,14 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 				selectConversation(conversationId);
 			}
 
-			setIsCompactContextOpen(false);
+			closeMobileContext();
 		},
-		[activeConversationId, isGenerating, selectConversation],
+		[
+			activeConversationId,
+			isGenerating,
+			selectConversation,
+			closeMobileContext,
+		],
 	);
 
 	useEffect(() => {
@@ -375,18 +413,24 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 
 	return (
 		<ProjectWorkspaceLayout
+			contextId={contextId}
+			isDesktop={isDesktop}
+			isDesktopContextOpen={isDesktopOpen}
+			isMobileContextOpen={isMobileOpen}
+			onCloseDesktopContext={handleCloseDesktopContext}
+			onMobileContextOpenChange={handleMobileContextOpenChange}
 			header={
 				<>
 					<ProjectWorkspaceHeader
 						projectName={project.name}
 						conversationTitle={title || null}
 						isGenerating={isGenerating}
-						isContextOpen={isCompactContextOpen}
-						contextControlsId="compact-project-context"
+						isDesktop={isDesktop}
+						isContextOpen={isContextOpen}
+						contextControlsId={contextId}
+						contextToggleRef={contextToggleRef}
 						onNewChat={handleNewChat}
-						onToggleContext={() =>
-							setIsCompactContextOpen((current) => !current)
-						}
+						onToggleContext={toggleContext}
 					/>
 
 					{projectError && (
@@ -414,19 +458,6 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 							</Button>
 						</div>
 					)}
-
-					<div
-						id="compact-project-context"
-						hidden={!isCompactContextOpen}
-						className="
-						max-h-[35dvh] overflow-y-auto
-						overscroll-contain border-b
-						border-border bg-surface
-						xl:hidden
-					"
-					>
-						{isCompactContextOpen && contextContent}
-					</div>
 				</>
 			}
 			chat={
