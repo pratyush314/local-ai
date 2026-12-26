@@ -28,6 +28,8 @@ import { ProjectWorkspaceError } from './project-workspace-error';
 import { ProjectWorkspaceHeader } from './project-workspace-header';
 import { ProjectWorkspaceLayout } from './project-workspace-layout';
 import { ProjectWorkspaceSkeleton } from './project-workspace-skeleton';
+import { useWorkspaceDirectoryActions } from '../../hooks/use-workspace-directory-actions';
+import { ProjectDirectories } from '../context/project-directories';
 
 interface ProjectWorkspaceProps {
 	projectId: string;
@@ -65,9 +67,21 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 
 	const {
 		directories,
-		isLoading: isDirectoriesLoading,
+
+		hasData: hasDirectoriesData,
+
+		isPending: isDirectoriesPending,
+
 		isFetching: isDirectoriesFetching,
+
+		isPaused: isDirectoriesPaused,
+
+		isInitialError: isDirectoriesInitialError,
+
+		isRefreshError: isDirectoriesRefreshError,
+
 		error: directoriesError,
+
 		refreshDirectories,
 	} = useWorkspaceDirectories(projectId);
 
@@ -140,7 +154,21 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 		projectId,
 	});
 
-	const areConversationActionsDisabled = isGenerating || isDeletingConversation;
+	const directoryActions = useWorkspaceDirectoryActions({
+		projectId,
+
+		directories,
+
+		disabled: isGenerating || isDeletingConversation || isLoadingConversation,
+	});
+
+	const areConversationActionsDisabled =
+		isGenerating ||
+		isDeletingConversation ||
+		directoryActions.isOperationRunning;
+
+	const isChatInteractionDisabled =
+		isDeletingConversation || directoryActions.isOperationRunning;
 
 	const handleCloseDesktopContext = useCallback(() => {
 		closeContext();
@@ -161,18 +189,26 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 		[openContext, closeMobileContext],
 	);
 	const handleNewChat = useCallback(() => {
-		if (isGenerating || conversationDeletionLockRef.current) {
+		if (
+			isGenerating ||
+			conversationDeletionLockRef.current ||
+			directoryActions.isOperationLocked()
+		) {
 			return;
 		}
 
 		startNewChat();
 
 		closeMobileContext();
-	}, [isGenerating, startNewChat, closeMobileContext]);
+	}, [isGenerating, directoryActions, startNewChat, closeMobileContext]);
 
 	const handleSelectConversation = useCallback(
 		(conversationId: string) => {
-			if (isGenerating || conversationDeletionLockRef.current) {
+			if (
+				isGenerating ||
+				conversationDeletionLockRef.current ||
+				directoryActions.isOperationLocked()
+			) {
 				return;
 			}
 
@@ -183,15 +219,20 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 			closeMobileContext();
 		},
 		[
-			activeConversationId,
 			isGenerating,
-			selectConversation,
+			directoryActions,
+			activeConversationId,
 			closeMobileContext,
+			selectConversation,
 		],
 	);
 
 	const handleDeleteConversation = useCallback(
 		async (conversationId: string) => {
+			if (directoryActions.isOperationLocked()) {
+				throw new Error('Wait for the workspace operation to finish.');
+			}
+
 			if (isGenerating) {
 				throw new Error('Stop generation before deleting a conversation.');
 			}
@@ -241,6 +282,7 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 			}
 		},
 		[
+			directoryActions,
 			isGenerating,
 			conversations,
 			projectId,
@@ -286,103 +328,45 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 
 	const contextContent = (
 		<div className="min-w-0 divide-y divide-border">
-			<section className="space-y-3 p-4">
-				<div className="flex items-center justify-between gap-2">
-					<div className="flex min-w-0 items-center gap-2">
-						<Folder className="size-4 shrink-0 text-brand" aria-hidden="true" />
-
-						<h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-							Workspace
-						</h3>
-					</div>
-
-					<Button
-						type="button"
-						variant="ghost"
-						size="icon-sm"
-						aria-label="Refresh workspace directories"
-						title="Refresh directories"
-						disabled={isDirectoriesFetching}
-						onClick={() => void refreshDirectories()}
-					>
-						<RefreshCw
-							aria-hidden="true"
-							className={cn(
-								'size-3.5',
-								isDirectoriesFetching &&
-									'animate-spin motion-reduce:animate-none',
-							)}
-						/>
-					</Button>
-				</div>
-
-				{directoriesError && (
-					<div
-						role="alert"
-						className="space-y-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3"
-					>
-						<p className="wrap-anywhere text-xs text-destructive">
-							{directoriesError}
-						</p>
-
-						<Button
-							type="button"
-							variant="outline"
-							size="xs"
-							disabled={isDirectoriesFetching}
-							onClick={() => void refreshDirectories()}
-						>
-							Retry
-						</Button>
-					</div>
-				)}
-
-				{isDirectoriesLoading ? (
-					<p role="status" className="py-3 text-xs text-muted-foreground">
-						Loading directories...
-					</p>
-				) : directories.length === 0 ? (
-					!directoriesError && (
-						<div className="rounded-lg border border-dashed border-border p-3">
-							<p className="text-sm font-medium">No workspace directories</p>
-
-							<p className="mt-1 text-xs leading-5 text-muted-foreground">
-								No local folders have been registered with this project.
-							</p>
-						</div>
-					)
-				) : (
-					<div className="space-y-2">
-						{directories.map((directory) => (
-							<article
-								key={directory.id}
-								className="min-w-0 rounded-lg border border-border bg-card p-3"
-							>
-								<div className="flex min-w-0 items-center gap-2">
-									<Folder
-										className="size-4 shrink-0 text-brand"
-										aria-hidden="true"
-									/>
-
-									<h4
-										className="truncate text-sm font-medium"
-										title={directory.name}
-									>
-										{directory.name}
-									</h4>
-								</div>
-
-								<p
-									className="mt-2 wrap-anywhere font-mono text-xs leading-5 text-muted-foreground"
-									title={directory.path}
-								>
-									{directory.path}
-								</p>
-							</article>
-						))}
-					</div>
-				)}
-			</section>
+			<ProjectDirectories
+				directories={directories}
+				operations={directoryActions.operations}
+				hasData={hasDirectoriesData}
+				isPending={isDirectoriesPending}
+				isFetching={isDirectoriesFetching}
+				isPaused={isDirectoriesPaused}
+				isInitialError={isDirectoriesInitialError}
+				isRefreshError={isDirectoriesRefreshError}
+				error={directoriesError}
+				disabled={
+					isGenerating ||
+					isDeletingConversation ||
+					isLoadingConversation ||
+					directoryActions.isOperationRunning
+				}
+				onRefresh={() => void refreshDirectories()}
+				onScan={(directoryId) => {
+					if (!conversationDeletionLockRef.current) {
+						void directoryActions.scan(directoryId);
+					}
+				}}
+				onIndex={(directoryId) => {
+					if (!conversationDeletionLockRef.current) {
+						void directoryActions.index(directoryId);
+					}
+				}}
+				onSync={(directoryId) => {
+					if (!conversationDeletionLockRef.current) {
+						void directoryActions.sync(directoryId);
+					}
+				}}
+				onRetry={(directoryId) => {
+					if (!conversationDeletionLockRef.current) {
+						void directoryActions.retry(directoryId);
+					}
+				}}
+				onClearOperation={directoryActions.clearOperation}
+			/>
 
 			<ProjectConversations
 				conversations={conversations}
@@ -464,14 +448,20 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 					loadError={loadError}
 					clearLoadError={clearLoadError}
 					sendMessage={(content) => {
-						if (!conversationDeletionLockRef.current) {
+						if (
+							!conversationDeletionLockRef.current &&
+							!directoryActions.isOperationLocked()
+						) {
 							void sendMessage(content);
 						}
 					}}
 					stopGeneration={stopGeneration}
 					editMessage={async (...args) => {
-						if (conversationDeletionLockRef.current) {
-							throw new Error('A conversation operation is in progress.');
+						if (
+							conversationDeletionLockRef.current ||
+							directoryActions.isOperationLocked()
+						) {
+							throw new Error('A workspace operation is in progress.');
 						}
 
 						await editMessage(...args);
