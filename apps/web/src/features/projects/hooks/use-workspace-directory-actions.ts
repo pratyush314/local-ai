@@ -33,6 +33,8 @@ interface ExecuteOperationOptions {
 	resumeFrom?: DirectoryOperationStage;
 
 	previousResults?: DirectoryOperationResults;
+
+	registeredDirectory?: WorkspaceDirectory;
 }
 
 export function useWorkspaceDirectoryActions({
@@ -66,16 +68,21 @@ export function useWorkspaceDirectoryActions({
 			kind,
 			resumeFrom,
 			previousResults,
+			registeredDirectory,
 		}: ExecuteOperationOptions) => {
 			if (disabled || operationLockRef.current) {
 				return;
 			}
 
-			const directory = directories.find(
-				(item) => item.id === directoryId && item.projectId === projectId,
-			);
+			const directory =
+				registeredDirectory ??
+				directories.find((item) => item.id === directoryId);
 
-			if (!directory) {
+			if (
+				!directory ||
+				directory.id !== directoryId ||
+				directory.projectId !== projectId
+			) {
 				return;
 			}
 
@@ -233,6 +240,18 @@ export function useWorkspaceDirectoryActions({
 		[executeOperation],
 	);
 
+	const syncRegisteredDirectory = useCallback(
+		(directory: WorkspaceDirectory) =>
+			executeOperation({
+				directoryId: directory.id,
+
+				kind: 'sync',
+
+				registeredDirectory: directory,
+			}),
+		[executeOperation],
+	);
+
 	const retry = useCallback(
 		(directoryId: string) => {
 			const operation = operations[directoryId];
@@ -286,6 +305,8 @@ export function useWorkspaceDirectoryActions({
 		index,
 
 		sync,
+
+		syncRegisteredDirectory,
 
 		retry,
 

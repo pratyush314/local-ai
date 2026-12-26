@@ -11,6 +11,7 @@ import { MessageItem } from './message-item';
 interface MessageListProps {
 	messages: ChatMessage[];
 	isGenerating: boolean;
+	isInteractionDisabled?: boolean;
 
 	onEditMessage: (messageId: string, content: string) => void | Promise<void>;
 
@@ -20,6 +21,7 @@ interface MessageListProps {
 export function MessageList({
 	messages,
 	isGenerating,
+	isInteractionDisabled = false,
 	onEditMessage,
 	onRegenerateMessage,
 }: MessageListProps) {
@@ -63,6 +65,7 @@ export function MessageList({
 							key={message.id}
 							message={message}
 							isGenerating={isGenerating}
+							isInteractionDisabled={isInteractionDisabled}
 							onEditMessage={onEditMessage}
 							onRegenerateMessage={onRegenerateMessage}
 						/>

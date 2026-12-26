@@ -1,8 +1,8 @@
 'use client';
 
-import { Folder, RefreshCw } from 'lucide-react';
-
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
+
+import type { CreateWorkspaceDirectoryInput } from '@local-ai/contracts/workspace';
 
 import { Button } from '@/components/ui/button';
 
@@ -16,20 +16,23 @@ import { useProject } from '@/features/projects/hooks/use-project';
 import { useProjectChatRouting } from '@/features/projects/hooks/use-project-chat-routing';
 import { useWorkspaceDirectories } from '@/features/projects/hooks/use-workspace-directories';
 
-import { cn } from '@/lib/utils';
-
 import {
 	getActiveProjectConversationId,
 	getActiveProjectId,
 } from '@/lib/navigation/route-matchers';
+
 import { useProjectContextPanel } from '../../hooks/use-project-context-panel';
+import { useWorkspaceDirectoryActions } from '../../hooks/use-workspace-directory-actions';
+import { useRegisterWorkspaceDirectory } from '../../hooks/use-register-workspace-directory';
+
 import { ProjectConversations } from '../context/project-conversations';
+import { ProjectDirectories } from '../context/project-directories';
+import { AddWorkspaceDirectoryDialog } from '../context/directories/add-workspace-directory-dialog';
+
 import { ProjectWorkspaceError } from './project-workspace-error';
 import { ProjectWorkspaceHeader } from './project-workspace-header';
 import { ProjectWorkspaceLayout } from './project-workspace-layout';
 import { ProjectWorkspaceSkeleton } from './project-workspace-skeleton';
-import { useWorkspaceDirectoryActions } from '../../hooks/use-workspace-directory-actions';
-import { ProjectDirectories } from '../context/project-directories';
 
 interface ProjectWorkspaceProps {
 	projectId: string;
@@ -40,11 +43,18 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 
 	const contextToggleRef = useRef<HTMLButtonElement>(null);
 
+	const conversationDeletionLockRef = useRef(false);
+
 	const [conversationSearch, setConversationSearch] = useState('');
 
 	const [isDeletingConversation, setIsDeletingConversation] = useState(false);
 
-	const conversationDeletionLockRef = useRef(false);
+	const [isAddDirectoryDialogOpen, setIsAddDirectoryDialogOpen] =
+		useState(false);
+
+	// ---------------------------------------------------------
+	// Context panel
+	// ---------------------------------------------------------
 
 	const {
 		isDesktop,
@@ -57,6 +67,10 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 		closeMobileContext,
 	} = useProjectContextPanel();
 
+	// ---------------------------------------------------------
+	// Project query
+	// ---------------------------------------------------------
+
 	const {
 		project,
 		isLoading: isProjectLoading,
@@ -65,25 +79,31 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 		refreshProject,
 	} = useProject(projectId);
 
+	// ---------------------------------------------------------
+	// Workspace directories
+	// ---------------------------------------------------------
+
 	const {
 		directories,
-
 		hasData: hasDirectoriesData,
-
 		isPending: isDirectoriesPending,
-
 		isFetching: isDirectoriesFetching,
-
 		isPaused: isDirectoriesPaused,
-
 		isInitialError: isDirectoriesInitialError,
-
 		isRefreshError: isDirectoriesRefreshError,
-
 		error: directoriesError,
-
 		refreshDirectories,
 	} = useWorkspaceDirectories(projectId);
+
+	const { registerDirectory, isRegistering, isRegistrationLocked } =
+		useRegisterWorkspaceDirectory({
+			projectId,
+			directories,
+		});
+
+	// ---------------------------------------------------------
+	// Conversation routing
+	// ---------------------------------------------------------
 
 	const {
 		conversationId: activeConversationId,
@@ -91,25 +111,21 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 		selectConversation,
 		startNewChat,
 	} = useProjectChatRouting(projectId);
+
+	// ---------------------------------------------------------
+	// Project conversations
+	// ---------------------------------------------------------
+
 	const {
 		conversations,
-
 		hasData: hasConversationsData,
-
 		isPending: isConversationsPending,
-
 		isFetching: isConversationsFetching,
-
 		isPaused: isConversationsPaused,
-
 		isInitialError: isConversationsInitialError,
-
 		isRefreshError: isConversationsRefreshError,
-
 		error: conversationsError,
-
 		refresh: refreshConversations,
-
 		removeConversation,
 	} = useConversations({
 		scope: {
@@ -126,6 +142,7 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 	const handleConversationChange = useCallback(
 		(conversationId: string) => {
 			assignConversationId(conversationId);
+
 			void invalidateConversations();
 		},
 		[assignConversationId, invalidateConversations],
@@ -134,6 +151,10 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 	const handleConversationUpdated = useCallback(() => {
 		void invalidateConversations();
 	}, [invalidateConversations]);
+
+	// ---------------------------------------------------------
+	// Chat controller
+	// ---------------------------------------------------------
 
 	const {
 		conversationId: visibleConversationId,
@@ -154,21 +175,74 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 		projectId,
 	});
 
-	const directoryActions = useWorkspaceDirectoryActions({
-		projectId,
+	// ---------------------------------------------------------
+	// Directory operations
+	// ---------------------------------------------------------
 
+	const {
+		operations,
+		isOperationRunning,
+		isOperationLocked,
+		scan,
+		index,
+		sync,
+		syncRegisteredDirectory,
+		retry,
+		clearOperation,
+	} = useWorkspaceDirectoryActions({
+		projectId,
 		directories,
 
 		disabled: isGenerating || isDeletingConversation || isLoadingConversation,
 	});
 
+	// ---------------------------------------------------------
+	// Interaction state
+	// ---------------------------------------------------------
+
+	const isWorkspaceBusy = isRegistering || isOperationRunning;
+
 	const areConversationActionsDisabled =
 		isGenerating ||
 		isDeletingConversation ||
-		directoryActions.isOperationRunning;
+		isWorkspaceBusy ||
+		isAddDirectoryDialogOpen;
 
-	const isChatInteractionDisabled =
-		isDeletingConversation || directoryActions.isOperationRunning;
+	const areDirectoryActionsDisabled =
+		isGenerating ||
+		isDeletingConversation ||
+		isLoadingConversation ||
+		isWorkspaceBusy ||
+		isAddDirectoryDialogOpen;
+
+	const canAddDirectory =
+		hasDirectoriesData &&
+		!isDirectoriesPaused &&
+		!isDirectoriesRefreshError &&
+		!isGenerating &&
+		!isDeletingConversation &&
+		!isLoadingConversation &&
+		!isWorkspaceBusy;
+
+	// ---------------------------------------------------------
+	// Shared operation guards
+	// ---------------------------------------------------------
+
+	const isWorkspaceOperationLocked = useCallback(() => {
+		return isRegistrationLocked() || isOperationLocked();
+	}, [isRegistrationLocked, isOperationLocked]);
+
+	const isInteractionLocked = useCallback(() => {
+		return (
+			conversationDeletionLockRef.current ||
+			isWorkspaceOperationLocked() ||
+			isAddDirectoryDialogOpen
+		);
+	}, [isWorkspaceOperationLocked, isAddDirectoryDialogOpen]);
+
+	// ---------------------------------------------------------
+	// Context panel handlers
+	// ---------------------------------------------------------
 
 	const handleCloseDesktopContext = useCallback(() => {
 		closeContext();
@@ -188,27 +262,24 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 		},
 		[openContext, closeMobileContext],
 	);
+
+	// ---------------------------------------------------------
+	// Conversation handlers
+	// ---------------------------------------------------------
+
 	const handleNewChat = useCallback(() => {
-		if (
-			isGenerating ||
-			conversationDeletionLockRef.current ||
-			directoryActions.isOperationLocked()
-		) {
+		if (isGenerating || isInteractionLocked()) {
 			return;
 		}
 
 		startNewChat();
 
 		closeMobileContext();
-	}, [isGenerating, directoryActions, startNewChat, closeMobileContext]);
+	}, [isGenerating, isInteractionLocked, startNewChat, closeMobileContext]);
 
 	const handleSelectConversation = useCallback(
 		(conversationId: string) => {
-			if (
-				isGenerating ||
-				conversationDeletionLockRef.current ||
-				directoryActions.isOperationLocked()
-			) {
+			if (isGenerating || isInteractionLocked()) {
 				return;
 			}
 
@@ -220,16 +291,16 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 		},
 		[
 			isGenerating,
-			directoryActions,
+			isInteractionLocked,
 			activeConversationId,
-			closeMobileContext,
 			selectConversation,
+			closeMobileContext,
 		],
 	);
 
 	const handleDeleteConversation = useCallback(
 		async (conversationId: string) => {
-			if (directoryActions.isOperationLocked()) {
+			if (isWorkspaceOperationLocked() || isAddDirectoryDialogOpen) {
 				throw new Error('Wait for the workspace operation to finish.');
 			}
 
@@ -282,7 +353,8 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 			}
 		},
 		[
-			directoryActions,
+			isWorkspaceOperationLocked,
+			isAddDirectoryDialogOpen,
 			isGenerating,
 			conversations,
 			projectId,
@@ -291,6 +363,146 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 			closeMobileContext,
 		],
 	);
+
+	// ---------------------------------------------------------
+	// Directory registration handlers
+	// ---------------------------------------------------------
+
+	const handleOpenAddDirectory = useCallback(() => {
+		if (!canAddDirectory || isInteractionLocked()) {
+			return;
+		}
+
+		setIsAddDirectoryDialogOpen(true);
+	}, [canAddDirectory, isInteractionLocked]);
+
+	const handleCloseAddDirectory = useCallback(() => {
+		if (isRegistrationLocked()) {
+			return;
+		}
+
+		setIsAddDirectoryDialogOpen(false);
+	}, [isRegistrationLocked]);
+
+	const handleRegisterDirectory = useCallback(
+		async (
+			input: CreateWorkspaceDirectoryInput,
+			autoIndex: boolean,
+		): Promise<void> => {
+			if (
+				!canAddDirectory ||
+				conversationDeletionLockRef.current ||
+				isWorkspaceOperationLocked()
+			) {
+				throw new Error('Wait for the current workspace operation to finish.');
+			}
+
+			const directory = await registerDirectory(input);
+
+			if (autoIndex) {
+				void syncRegisteredDirectory(directory);
+			}
+		},
+		[
+			canAddDirectory,
+			isWorkspaceOperationLocked,
+			registerDirectory,
+			syncRegisteredDirectory,
+		],
+	);
+
+	// ---------------------------------------------------------
+	// Manual directory operation handlers
+	// ---------------------------------------------------------
+
+	const handleScanDirectory = useCallback(
+		(directoryId: string) => {
+			if (areDirectoryActionsDisabled || isInteractionLocked()) {
+				return;
+			}
+
+			void scan(directoryId);
+		},
+		[areDirectoryActionsDisabled, isInteractionLocked, scan],
+	);
+
+	const handleIndexDirectory = useCallback(
+		(directoryId: string) => {
+			if (areDirectoryActionsDisabled || isInteractionLocked()) {
+				return;
+			}
+
+			void index(directoryId);
+		},
+		[areDirectoryActionsDisabled, isInteractionLocked, index],
+	);
+
+	const handleSyncDirectory = useCallback(
+		(directoryId: string) => {
+			if (areDirectoryActionsDisabled || isInteractionLocked()) {
+				return;
+			}
+
+			void sync(directoryId);
+		},
+		[areDirectoryActionsDisabled, isInteractionLocked, sync],
+	);
+
+	const handleRetryDirectory = useCallback(
+		(directoryId: string) => {
+			if (areDirectoryActionsDisabled || isInteractionLocked()) {
+				return;
+			}
+
+			void retry(directoryId);
+		},
+		[areDirectoryActionsDisabled, isInteractionLocked, retry],
+	);
+
+	// ---------------------------------------------------------
+	// Chat interaction handlers
+	// ---------------------------------------------------------
+
+	const handleSendMessage = useCallback(
+		(content: string) => {
+			if (isInteractionLocked()) {
+				return;
+			}
+
+			void sendMessage(content);
+		},
+		[isInteractionLocked, sendMessage],
+	);
+
+	const handleEditMessage = useCallback(
+		async (...args: Parameters<typeof editMessage>) => {
+			if (isInteractionLocked()) {
+				throw new Error(
+					'A workspace or conversation operation is in progress.',
+				);
+			}
+
+			await editMessage(...args);
+		},
+		[isInteractionLocked, editMessage],
+	);
+
+	const handleRegenerateMessage = useCallback(
+		async (...args: Parameters<typeof regenerateMessage>) => {
+			if (isInteractionLocked()) {
+				throw new Error(
+					'A workspace or conversation operation is in progress.',
+				);
+			}
+
+			await regenerateMessage(...args);
+		},
+		[isInteractionLocked, regenerateMessage],
+	);
+
+	// ---------------------------------------------------------
+	// Document title
+	// ---------------------------------------------------------
 
 	useEffect(() => {
 		const previousTitle = document.title;
@@ -312,6 +524,10 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 		};
 	}, [project?.name, title]);
 
+	// ---------------------------------------------------------
+	// Initial loading and error states
+	// ---------------------------------------------------------
+
 	if (isProjectLoading && !project) {
 		return <ProjectWorkspaceSkeleton />;
 	}
@@ -326,11 +542,15 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 		);
 	}
 
+	// ---------------------------------------------------------
+	// Context panel content
+	// ---------------------------------------------------------
+
 	const contextContent = (
 		<div className="min-w-0 divide-y divide-border">
 			<ProjectDirectories
 				directories={directories}
-				operations={directoryActions.operations}
+				operations={operations}
 				hasData={hasDirectoriesData}
 				isPending={isDirectoriesPending}
 				isFetching={isDirectoriesFetching}
@@ -338,34 +558,15 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 				isInitialError={isDirectoriesInitialError}
 				isRefreshError={isDirectoriesRefreshError}
 				error={directoriesError}
-				disabled={
-					isGenerating ||
-					isDeletingConversation ||
-					isLoadingConversation ||
-					directoryActions.isOperationRunning
-				}
+				disabled={areDirectoryActionsDisabled}
+				canAddDirectory={canAddDirectory && !isAddDirectoryDialogOpen}
+				onAddDirectory={handleOpenAddDirectory}
 				onRefresh={() => void refreshDirectories()}
-				onScan={(directoryId) => {
-					if (!conversationDeletionLockRef.current) {
-						void directoryActions.scan(directoryId);
-					}
-				}}
-				onIndex={(directoryId) => {
-					if (!conversationDeletionLockRef.current) {
-						void directoryActions.index(directoryId);
-					}
-				}}
-				onSync={(directoryId) => {
-					if (!conversationDeletionLockRef.current) {
-						void directoryActions.sync(directoryId);
-					}
-				}}
-				onRetry={(directoryId) => {
-					if (!conversationDeletionLockRef.current) {
-						void directoryActions.retry(directoryId);
-					}
-				}}
-				onClearOperation={directoryActions.clearOperation}
+				onScan={handleScanDirectory}
+				onIndex={handleIndexDirectory}
+				onSync={handleSyncDirectory}
+				onRetry={handleRetryDirectory}
+				onClearOperation={clearOperation}
 			/>
 
 			<ProjectConversations
@@ -389,93 +590,91 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 		</div>
 	);
 
+	// ---------------------------------------------------------
+	// Workspace layout
+	// ---------------------------------------------------------
+
 	return (
-		<ProjectWorkspaceLayout
-			contextId={contextId}
-			isDesktop={isDesktop}
-			isDesktopContextOpen={isDesktopOpen}
-			isMobileContextOpen={isMobileOpen}
-			onCloseDesktopContext={handleCloseDesktopContext}
-			onMobileContextOpenChange={handleMobileContextOpenChange}
-			header={
-				<>
-					<ProjectWorkspaceHeader
-						projectName={project.name}
-						conversationTitle={title || null}
-						isGenerating={areConversationActionsDisabled}
-						isDesktop={isDesktop}
-						isContextOpen={isContextOpen}
-						contextControlsId={contextId}
-						contextToggleRef={contextToggleRef}
-						onNewChat={handleNewChat}
-						onToggleContext={toggleContext}
-					/>
+		<>
+			<ProjectWorkspaceLayout
+				contextId={contextId}
+				isDesktop={isDesktop}
+				isDesktopContextOpen={isDesktopOpen}
+				isMobileContextOpen={isMobileOpen}
+				onCloseDesktopContext={handleCloseDesktopContext}
+				onMobileContextOpenChange={handleMobileContextOpenChange}
+				header={
+					<>
+						<ProjectWorkspaceHeader
+							projectName={project.name}
+							conversationTitle={title || null}
+							isGenerating={areConversationActionsDisabled}
+							isDesktop={isDesktop}
+							isContextOpen={isContextOpen}
+							contextControlsId={contextId}
+							contextToggleRef={contextToggleRef}
+							onNewChat={handleNewChat}
+							onToggleContext={toggleContext}
+						/>
 
-					{projectError && (
-						<div
-							role="alert"
-							className="
-							flex flex-wrap items-center
-							gap-2 border-b border-warning/30
-							bg-warning/5 px-4 py-2
-						"
-						>
-							<p className="min-w-0 flex-1 wrap-anywhere text-xs text-warning">
-								Couldn&apos;t refresh project details. Showing previously loaded
-								information.
-							</p>
-
-							<Button
-								type="button"
-								variant="ghost"
-								size="xs"
-								disabled={isProjectFetching}
-								onClick={() => void refreshProject()}
+						{projectError && (
+							<div
+								role="alert"
+								className="
+									flex flex-wrap items-center
+									gap-2 border-b border-warning/30
+									bg-warning/5 px-4 py-2
+								"
 							>
-								{isProjectFetching ? 'Retrying...' : 'Retry'}
-							</Button>
-						</div>
-					)}
-				</>
-			}
-			chat={
-				<ChatContent
-					conversationId={visibleConversationId}
-					variant="project"
-					messages={messages}
-					isGenerating={isGenerating}
-					isLoadingConversation={isLoadingConversation}
-					loadError={loadError}
-					clearLoadError={clearLoadError}
-					sendMessage={(content) => {
-						if (
-							!conversationDeletionLockRef.current &&
-							!directoryActions.isOperationLocked()
-						) {
-							void sendMessage(content);
-						}
-					}}
-					stopGeneration={stopGeneration}
-					editMessage={async (...args) => {
-						if (
-							conversationDeletionLockRef.current ||
-							directoryActions.isOperationLocked()
-						) {
-							throw new Error('A workspace operation is in progress.');
-						}
+								<p className="min-w-0 flex-1 wrap-anywhere text-xs text-warning">
+									Couldn&apos;t refresh project details. Showing previously
+									loaded information.
+								</p>
 
-						await editMessage(...args);
-					}}
-					regenerateMessage={async (...args) => {
-						if (conversationDeletionLockRef.current) {
-							throw new Error('A conversation operation is in progress.');
+								<Button
+									type="button"
+									variant="ghost"
+									size="xs"
+									disabled={isProjectFetching}
+									onClick={() => void refreshProject()}
+								>
+									{isProjectFetching ? 'Retrying...' : 'Retry'}
+								</Button>
+							</div>
+						)}
+					</>
+				}
+				chat={
+					<ChatContent
+						isInteractionDisabled={
+							isDeletingConversation ||
+							isWorkspaceBusy ||
+							isAddDirectoryDialogOpen
 						}
+						conversationId={visibleConversationId}
+						variant="project"
+						messages={messages}
+						isGenerating={isGenerating}
+						isLoadingConversation={isLoadingConversation}
+						loadError={loadError}
+						clearLoadError={clearLoadError}
+						sendMessage={handleSendMessage}
+						stopGeneration={stopGeneration}
+						editMessage={handleEditMessage}
+						regenerateMessage={handleRegenerateMessage}
+					/>
+				}
+				context={contextContent}
+			/>
 
-						await regenerateMessage(...args);
-					}}
+			{isAddDirectoryDialogOpen && (
+				<AddWorkspaceDirectoryDialog
+					directories={directories}
+					isRegistering={isRegistering}
+					onClose={handleCloseAddDirectory}
+					onRegister={handleRegisterDirectory}
 				/>
-			}
-			context={contextContent}
-		/>
+			)}
+		</>
 	);
 }

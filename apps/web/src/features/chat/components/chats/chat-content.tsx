@@ -11,13 +11,19 @@ import { ChatInput } from './chat-input';
 interface ChatContentProps {
 	conversationId: string | null;
 	variant?: 'global' | 'project';
+
 	messages: Parameters<typeof MessageList>[0]['messages'];
+
 	isGenerating: boolean;
 	isLoadingConversation: boolean;
+	isInteractionDisabled?: boolean;
+
 	loadError: { message: string } | null;
+
 	clearLoadError: () => void;
 	sendMessage: (content: string) => void;
 	stopGeneration: () => void;
+
 	editMessage: Parameters<typeof MessageList>[0]['onEditMessage'];
 	regenerateMessage: Parameters<typeof MessageList>[0]['onRegenerateMessage'];
 }
@@ -28,6 +34,7 @@ export function ChatContent({
 	messages,
 	isGenerating,
 	isLoadingConversation,
+	isInteractionDisabled = false,
 	loadError,
 	clearLoadError,
 	sendMessage,
@@ -35,6 +42,9 @@ export function ChatContent({
 	editMessage,
 	regenerateMessage,
 }: ChatContentProps) {
+	const areInteractionsDisabled =
+		isLoadingConversation || Boolean(loadError) || isInteractionDisabled;
+
 	return (
 		<div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
 			{isLoadingConversation ? (
@@ -57,7 +67,7 @@ export function ChatContent({
 					className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-6 text-center"
 				>
 					<div className="flex size-12 items-center justify-center rounded-xl bg-destructive/10 text-destructive">
-						<AlertCircle className="size-6" />
+						<AlertCircle className="size-6" aria-hidden="true" />
 					</div>
 
 					<h2 className="text-base font-medium">Unable to load conversation</h2>
@@ -76,6 +86,7 @@ export function ChatContent({
 				<MessageList
 					key={conversationId ?? 'new-conversation'}
 					isGenerating={isGenerating}
+					isInteractionDisabled={areInteractionsDisabled}
 					messages={messages}
 					onEditMessage={editMessage}
 					onRegenerateMessage={regenerateMessage}
@@ -107,11 +118,21 @@ export function ChatContent({
 				</div>
 			)}
 
+			{isInteractionDisabled && !isLoadingConversation && !loadError && (
+				<p
+					role="status"
+					className="shrink-0 px-4 pb-2 text-center text-xs text-muted-foreground"
+				>
+					Chat is temporarily unavailable while a workspace operation is in
+					progress.
+				</p>
+			)}
+
 			<ChatInput
 				onSend={sendMessage}
 				onStop={stopGeneration}
 				isGenerating={isGenerating}
-				disabled={isLoadingConversation || Boolean(loadError)}
+				disabled={areInteractionsDisabled}
 				placeholder={
 					variant === 'project'
 						? 'Ask about your project...'

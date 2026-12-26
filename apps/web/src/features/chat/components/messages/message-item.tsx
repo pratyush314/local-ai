@@ -17,6 +17,7 @@ import { TypingIndicator } from './typing-indicator';
 interface MessageItemProps {
 	message: ChatMessage;
 	isGenerating: boolean;
+	isInteractionDisabled?: boolean;
 	onEditMessage: (messageId: string, content: string) => void | Promise<void>;
 	onRegenerateMessage: (messageId: string) => void | Promise<void>;
 }
@@ -24,6 +25,7 @@ interface MessageItemProps {
 export const MessageItem = memo(function MessageItem({
 	message,
 	isGenerating,
+	isInteractionDisabled = false,
 	onEditMessage,
 	onRegenerateMessage,
 }: MessageItemProps) {
@@ -38,7 +40,8 @@ export const MessageItem = memo(function MessageItem({
 	const isFailed = message.status === 'failed';
 	const isCancelled = message.status === 'cancelled';
 
-	const actionsDisabled = isGenerating || isRegenerating;
+	const actionsDisabled =
+		isGenerating || isRegenerating || isInteractionDisabled;
 
 	const handleEdit = () => {
 		if (actionsDisabled) {
@@ -88,7 +91,7 @@ export const MessageItem = memo(function MessageItem({
 					{isEditing ? (
 						<MessageEditor
 							content={message.content}
-							disabled={isGenerating}
+							disabled={actionsDisabled}
 							onCancel={() => setIsEditing(false)}
 							onSave={handleSaveEdit}
 						/>

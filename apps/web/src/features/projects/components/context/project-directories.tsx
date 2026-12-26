@@ -1,6 +1,12 @@
 'use client';
 
-import { AlertCircle, AlertTriangle, Folder, RefreshCw } from 'lucide-react';
+import {
+	AlertCircle,
+	AlertTriangle,
+	Folder,
+	FolderPlus,
+	RefreshCw,
+} from 'lucide-react';
 
 import type { WorkspaceDirectory } from '@local-ai/contracts/workspace';
 
@@ -46,6 +52,10 @@ interface ProjectDirectoriesProps {
 	onRetry: (directoryId: string) => void;
 
 	onClearOperation: (directoryId: string) => void;
+
+	canAddDirectory: boolean;
+
+	onAddDirectory: () => void;
 }
 
 export function ProjectDirectories({
@@ -65,6 +75,8 @@ export function ProjectDirectories({
 	onSync,
 	onRetry,
 	onClearOperation,
+	canAddDirectory,
+	onAddDirectory,
 }: ProjectDirectoriesProps) {
 	return (
 		<section
@@ -86,24 +98,38 @@ export function ProjectDirectories({
 					)}
 				</div>
 
-				<Button
-					type="button"
-					variant="ghost"
-					size="icon-sm"
-					disabled={isFetching}
-					onClick={onRefresh}
-					aria-label="Refresh workspace directories"
-					title="Refresh directories"
-				>
-					<RefreshCw
-						aria-hidden="true"
-						className={cn(
-							'size-3.5',
+				<div className="flex shrink-0 items-center gap-1">
+					<Button
+						type="button"
+						variant="ghost"
+						size="icon-sm"
+						disabled={!canAddDirectory}
+						onClick={onAddDirectory}
+						aria-label="Add workspace folder"
+						title="Add workspace folder"
+					>
+						<FolderPlus className="size-4" aria-hidden="true" />
+					</Button>
 
-							isFetching && 'animate-spin motion-reduce:animate-none',
-						)}
-					/>
-				</Button>
+					<Button
+						type="button"
+						variant="ghost"
+						size="icon-sm"
+						disabled={isFetching}
+						onClick={onRefresh}
+						aria-label="Refresh workspace directories"
+						title="Refresh directories"
+					>
+						<RefreshCw
+							aria-hidden="true"
+							className={cn(
+								'size-3.5',
+
+								isFetching && 'animate-spin motion-reduce:animate-none',
+							)}
+						/>
+					</Button>
+				</div>
 			</div>
 
 			{isPaused && (
@@ -181,16 +207,31 @@ export function ProjectDirectories({
 			) : isPending && !hasData ? (
 				<DirectoryListSkeleton />
 			) : hasData && directories.length === 0 ? (
-				<div className="space-y-2 rounded-lg border border-dashed border-border p-4">
-					<div className="flex size-9 items-center justify-center rounded-lg bg-brand/10 text-brand">
-						<Folder className="size-4" aria-hidden="true" />
+				<div className="space-y-3 rounded-lg border border-dashed border-border p-4">
+					<div className="flex size-10 items-center justify-center rounded-lg bg-brand/10 text-brand">
+						<FolderPlus className="size-5" aria-hidden="true" />
 					</div>
 
-					<p className="text-sm font-medium">No workspace directories</p>
+					<div className="space-y-1">
+						<p className="text-sm font-medium">Connect your workspace</p>
 
-					<p className="text-xs leading-5 text-muted-foreground">
-						No local folders have been registered with this project.
-					</p>
+						<p className="text-xs leading-5 text-muted-foreground">
+							Add a local folder to make its eligible files available for
+							project retrieval.
+						</p>
+					</div>
+
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						className="w-full"
+						disabled={!canAddDirectory}
+						onClick={onAddDirectory}
+					>
+						<FolderPlus className="size-4" aria-hidden="true" />
+						Add workspace folder
+					</Button>
 				</div>
 			) : (
 				<div className="space-y-3">
