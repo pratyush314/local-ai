@@ -9,20 +9,26 @@ import type {
 
 import {
 	createWorkspaceDirectory,
+	updateWorkspaceDirectory,
+	removeWorkspaceDirectory,
 	scanWorkspaceDirectory,
 	indexWorkspaceDirectory,
 } from '../lib/workspace-api';
 
 import { workspaceKeys } from './workspace.keys';
 
-interface CreateWorkspaceDirectoryVariables {
+interface CreateDirectoryVariables {
 	projectId: string;
 	input: CreateWorkspaceDirectoryInput;
 }
 
-interface WorkspaceDirectoryVariables {
+interface DirectoryVariables {
 	projectId: string;
 	directoryId: string;
+}
+
+interface RenameDirectoryVariables extends DirectoryVariables {
+	name: string;
 }
 
 export function useCreateWorkspaceDirectoryMutation() {
@@ -33,7 +39,7 @@ export function useCreateWorkspaceDirectoryMutation() {
 
 		retry: false,
 
-		mutationFn: ({ projectId, input }: CreateWorkspaceDirectoryVariables) =>
+		mutationFn: ({ projectId, input }: CreateDirectoryVariables) =>
 			createWorkspaceDirectory(projectId, input),
 
 		onSuccess: async (directory, { projectId }) => {
@@ -46,7 +52,7 @@ export function useCreateWorkspaceDirectoryMutation() {
 
 			queryClient.setQueryData<WorkspaceDirectory[]>(queryKey, (current) => {
 				if (!current) {
-					return undefined;
+					return current;
 				}
 
 				return [
@@ -63,6 +69,87 @@ export function useCreateWorkspaceDirectoryMutation() {
 	});
 }
 
+export function useRenameWorkspaceDirectoryMutation() {
+	const queryClient = useQueryClient();
+
+	return useMutation({
+		mutationKey: [...workspaceKeys.all, 'rename'],
+
+		retry: false,
+
+		mutationFn: ({ directoryId, name }: RenameDirectoryVariables) =>
+			updateWorkspaceDirectory(directoryId, {
+				name,
+			}),
+
+		onSuccess: async (directory, { projectId }) => {
+			const queryKey = workspaceKeys.byProject(projectId);
+
+			await queryClient.cancelQueries({
+				queryKey,
+				exact: true,
+			});
+
+			queryClient.setQueryData<WorkspaceDirectory[]>(queryKey, (current) =>
+				current?.map((item) => (item.id === directory.id ? directory : item)),
+			);
+
+			void queryClient.invalidateQueries({
+				queryKey,
+				exact: true,
+			});
+		},
+	});
+}
+
+export function useRemoveWorkspaceDirectoryMutation() {
+	const queryClient = useQueryClient();
+
+	return useMutation({
+		mutationKey: [...workspaceKeys.all, 'remove'],
+
+		retry: false,
+
+		mutationFn: ({ directoryId }: DirectoryVariables) =>
+			removeWorkspaceDirectory(directoryId),
+
+		onSuccess: async (_, { projectId, directoryId }) => {
+			const listKey = workspaceKeys.byProject(projectId);
+
+			const availabilityKey = workspaceKeys.directoryAvailability(
+				projectId,
+				directoryId,
+			);
+
+			await Promise.all([
+				queryClient.cancelQueries({
+					queryKey: listKey,
+					exact: true,
+				}),
+
+				queryClient.cancelQueries({
+					queryKey: availabilityKey,
+					exact: true,
+				}),
+			]);
+
+			queryClient.setQueryData<WorkspaceDirectory[]>(listKey, (current) =>
+				current?.filter((directory) => directory.id !== directoryId),
+			);
+
+			queryClient.removeQueries({
+				queryKey: availabilityKey,
+				exact: true,
+			});
+
+			void queryClient.invalidateQueries({
+				queryKey: listKey,
+				exact: true,
+			});
+		},
+	});
+}
+
 export function useScanWorkspaceDirectoryMutation() {
 	const queryClient = useQueryClient();
 
@@ -71,13 +158,12 @@ export function useScanWorkspaceDirectoryMutation() {
 
 		retry: false,
 
-		mutationFn: ({ directoryId }: WorkspaceDirectoryVariables) =>
+		mutationFn: ({ directoryId }: DirectoryVariables) =>
 			scanWorkspaceDirectory(directoryId),
 
 		onSettled: async (_, __, { projectId }) => {
 			await queryClient.invalidateQueries({
 				queryKey: workspaceKeys.byProject(projectId),
-
 				exact: true,
 			});
 		},
@@ -92,13 +178,12 @@ export function useIndexWorkspaceDirectoryMutation() {
 
 		retry: false,
 
-		mutationFn: ({ directoryId }: WorkspaceDirectoryVariables) =>
+		mutationFn: ({ directoryId }: DirectoryVariables) =>
 			indexWorkspaceDirectory(directoryId),
 
 		onSettled: async (_, __, { projectId }) => {
 			await queryClient.invalidateQueries({
 				queryKey: workspaceKeys.byProject(projectId),
-
 				exact: true,
 			});
 		},

@@ -2,23 +2,25 @@ import { z } from 'zod';
 
 import {
 	createWorkspaceDirectorySchema,
+	updateWorkspaceDirectorySchema,
 	workspaceDirectorySchema,
+	workspaceDirectoryAvailabilitySchema,
 	workspaceScanResultSchema,
 	workspaceContentIndexResultSchema,
 	type CreateWorkspaceDirectoryInput,
-	type WorkspaceDirectory,
-	type WorkspaceScanResult,
-	type WorkspaceContentIndexResult,
+	type UpdateWorkspaceDirectoryInput,
 } from '@local-ai/contracts/workspace';
 
 import { apiClient } from '@/lib/api/apiClient';
 
-const workspaceDirectoryListSchema = z.array(workspaceDirectorySchema);
+const workspaceDirectoriesSchema = z.array(workspaceDirectorySchema);
 
-export async function createWorkspaceDirectory(
+const emptyResponseSchema = z.union([z.null(), z.literal('')]);
+
+export function createWorkspaceDirectory(
 	projectId: string,
 	input: CreateWorkspaceDirectoryInput,
-): Promise<WorkspaceDirectory> {
+) {
 	return apiClient({
 		path: `/projects/${projectId}/workspace-directories`,
 		method: 'POST',
@@ -28,21 +30,54 @@ export async function createWorkspaceDirectory(
 	});
 }
 
-export async function getWorkspaceDirectories(
+export function getWorkspaceDirectories(
 	projectId: string,
 	signal?: AbortSignal,
-): Promise<WorkspaceDirectory[]> {
+) {
 	return apiClient({
 		path: `/projects/${projectId}/workspace-directories`,
 		method: 'GET',
-		responseSchema: workspaceDirectoryListSchema,
+		responseSchema: workspaceDirectoriesSchema,
 		signal,
 	});
 }
 
-export async function scanWorkspaceDirectory(
+export function updateWorkspaceDirectory(
 	directoryId: string,
-): Promise<WorkspaceScanResult> {
+	input: UpdateWorkspaceDirectoryInput,
+) {
+	return apiClient({
+		path: `/workspace-directories/${directoryId}`,
+		method: 'PATCH',
+		body: input,
+		bodySchema: updateWorkspaceDirectorySchema,
+		responseSchema: workspaceDirectorySchema,
+	});
+}
+
+export async function removeWorkspaceDirectory(
+	directoryId: string,
+): Promise<void> {
+	await apiClient({
+		path: `/workspace-directories/${directoryId}`,
+		method: 'DELETE',
+		responseSchema: emptyResponseSchema,
+	});
+}
+
+export function getWorkspaceDirectoryAvailability(
+	directoryId: string,
+	signal?: AbortSignal,
+) {
+	return apiClient({
+		path: `/workspace-directories/${directoryId}/availability`,
+		method: 'GET',
+		responseSchema: workspaceDirectoryAvailabilitySchema,
+		signal,
+	});
+}
+
+export function scanWorkspaceDirectory(directoryId: string) {
 	return apiClient({
 		path: `/workspace-directories/${directoryId}/scan`,
 		method: 'POST',
@@ -50,9 +85,7 @@ export async function scanWorkspaceDirectory(
 	});
 }
 
-export async function indexWorkspaceDirectory(
-	directoryId: string,
-): Promise<WorkspaceContentIndexResult> {
+export function indexWorkspaceDirectory(directoryId: string) {
 	return apiClient({
 		path: `/workspace-directories/${directoryId}/index`,
 		method: 'POST',

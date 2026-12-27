@@ -2,7 +2,10 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 
-import type { CreateWorkspaceDirectoryInput } from '@local-ai/contracts/workspace';
+import type {
+	CreateWorkspaceDirectoryInput,
+	WorkspaceDirectory,
+} from '@local-ai/contracts/workspace';
 
 import { Button } from '@/components/ui/button';
 
@@ -33,10 +36,26 @@ import { ProjectWorkspaceError } from './project-workspace-error';
 import { ProjectWorkspaceHeader } from './project-workspace-header';
 import { ProjectWorkspaceLayout } from './project-workspace-layout';
 import { ProjectWorkspaceSkeleton } from './project-workspace-skeleton';
+import { useWorkspaceDirectoryManagement } from '../../hooks/use-workspace-directory-management';
+import { RenameDirectoryDialog } from '../context/directories/rename-directory-dialog';
+import { RemoveDirectoryDialog } from '../context/directories/remove-directory-dialog';
 
 interface ProjectWorkspaceProps {
 	projectId: string;
 }
+
+type DirectoryManagementDialogState =
+	| {
+			type: 'closed';
+	  }
+	| {
+			type: 'rename';
+			directory: WorkspaceDirectory;
+	  }
+	| {
+			type: 'remove';
+			directory: WorkspaceDirectory;
+	  };
 
 export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 	const contextId = useId();
@@ -51,6 +70,14 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 
 	const [isAddDirectoryDialogOpen, setIsAddDirectoryDialogOpen] =
 		useState(false);
+
+	const [directoryManagementDialog, setDirectoryManagementDialog] =
+		useState<DirectoryManagementDialogState>({
+			type: 'closed',
+		});
+
+	const isDirectoryManagementDialogOpen =
+		directoryManagementDialog.type !== 'closed';
 
 	// ---------------------------------------------------------
 	// Context panel
@@ -196,24 +223,48 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 		disabled: isGenerating || isDeletingConversation || isLoadingConversation,
 	});
 
+	const {
+		isManagingDirectory,
+		isManagementLocked,
+		renameDirectory,
+		removeDirectory,
+	} = useWorkspaceDirectoryManagement({
+		projectId,
+		directories,
+
+		disabled:
+			isGenerating ||
+			isDeletingConversation ||
+			isLoadingConversation ||
+			isRegistering ||
+			isOperationRunning,
+	});
+
 	// ---------------------------------------------------------
 	// Interaction state
 	// ---------------------------------------------------------
 
-	const isWorkspaceBusy = isRegistering || isOperationRunning;
+	const isWorkspaceBusy =
+		isRegistering || isOperationRunning || isManagingDirectory;
+
+	const isWorkspaceDialogOpen =
+		isAddDirectoryDialogOpen || isDirectoryManagementDialogOpen;
 
 	const areConversationActionsDisabled =
 		isGenerating ||
 		isDeletingConversation ||
 		isWorkspaceBusy ||
-		isAddDirectoryDialogOpen;
+		isWorkspaceDialogOpen;
 
 	const areDirectoryActionsDisabled =
 		isGenerating ||
 		isDeletingConversation ||
 		isLoadingConversation ||
 		isWorkspaceBusy ||
-		isAddDirectoryDialogOpen;
+		isWorkspaceDialogOpen;
+
+	const isChatInteractionDisabled =
+		isDeletingConversation || isWorkspaceBusy || isWorkspaceDialogOpen;
 
 	const canAddDirectory =
 		hasDirectoriesData &&
@@ -222,23 +273,26 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 		!isGenerating &&
 		!isDeletingConversation &&
 		!isLoadingConversation &&
-		!isWorkspaceBusy;
+		!isWorkspaceBusy &&
+		!isDirectoryManagementDialogOpen;
 
 	// ---------------------------------------------------------
 	// Shared operation guards
 	// ---------------------------------------------------------
 
 	const isWorkspaceOperationLocked = useCallback(() => {
-		return isRegistrationLocked() || isOperationLocked();
-	}, [isRegistrationLocked, isOperationLocked]);
+		return (
+			isRegistrationLocked() || isOperationLocked() || isManagementLocked()
+		);
+	}, [isRegistrationLocked, isOperationLocked, isManagementLocked]);
 
 	const isInteractionLocked = useCallback(() => {
 		return (
 			conversationDeletionLockRef.current ||
 			isWorkspaceOperationLocked() ||
-			isAddDirectoryDialogOpen
+			isWorkspaceDialogOpen
 		);
-	}, [isWorkspaceOperationLocked, isAddDirectoryDialogOpen]);
+	}, [isWorkspaceOperationLocked, isWorkspaceDialogOpen]);
 
 	// ---------------------------------------------------------
 	// Context panel handlers
@@ -300,7 +354,7 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 
 	const handleDeleteConversation = useCallback(
 		async (conversationId: string) => {
-			if (isWorkspaceOperationLocked() || isAddDirectoryDialogOpen) {
+			if (isWorkspaceOperationLocked() || isWorkspaceDialogOpen) {
 				throw new Error('Wait for the workspace operation to finish.');
 			}
 
@@ -354,7 +408,7 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 		},
 		[
 			isWorkspaceOperationLocked,
-			isAddDirectoryDialogOpen,
+			isWorkspaceDialogOpen,
 			isGenerating,
 			conversations,
 			projectId,
@@ -410,6 +464,106 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 			syncRegisteredDirectory,
 		],
 	);
+
+	const handleOpenRenameDirectory = useCallback(
+		(directory: WorkspaceDirectory) => {
+			if (
+				areDirectoryActionsDisabled ||
+				isInteractionLocked() ||
+				directory.projectId !== projectId
+			) {
+				return;
+			}
+
+			setDirectoryManagementDialog({
+				type: 'rename',
+				directory,
+			});
+		},
+		[areDirectoryActionsDisabled, isInteractionLocked, projectId],
+	);
+
+	const handleOpenRemoveDirectory = useCallback(
+		(directory: WorkspaceDirectory) => {
+			if (
+				areDirectoryActionsDisabled ||
+				isInteractionLocked() ||
+				directory.projectId !== projectId
+			) {
+				return;
+			}
+
+			setDirectoryManagementDialog({
+				type: 'remove',
+				directory,
+			});
+		},
+		[areDirectoryActionsDisabled, isInteractionLocked, projectId],
+	);
+
+	const handleCloseDirectoryManagementDialog = useCallback(() => {
+		if (isManagementLocked()) {
+			return;
+		}
+
+		setDirectoryManagementDialog({
+			type: 'closed',
+		});
+	}, [isManagementLocked]);
+
+	const handleRenameDirectory = useCallback(
+		async (name: string): Promise<void> => {
+			if (directoryManagementDialog.type !== 'rename') {
+				throw new Error('No workspace folder selected.');
+			}
+
+			if (
+				isGenerating ||
+				isLoadingConversation ||
+				conversationDeletionLockRef.current ||
+				isWorkspaceOperationLocked()
+			) {
+				throw new Error('Another workspace operation is in progress.');
+			}
+
+			await renameDirectory(directoryManagementDialog.directory.id, name);
+		},
+		[
+			directoryManagementDialog,
+			isGenerating,
+			isLoadingConversation,
+			isWorkspaceOperationLocked,
+			renameDirectory,
+		],
+	);
+
+	const handleRemoveDirectory = useCallback(async (): Promise<void> => {
+		if (directoryManagementDialog.type !== 'remove') {
+			throw new Error('No workspace folder selected.');
+		}
+
+		if (
+			isGenerating ||
+			isLoadingConversation ||
+			conversationDeletionLockRef.current ||
+			isWorkspaceOperationLocked()
+		) {
+			throw new Error('Another workspace operation is in progress.');
+		}
+
+		const directoryId = directoryManagementDialog.directory.id;
+
+		await removeDirectory(directoryId);
+
+		clearOperation(directoryId);
+	}, [
+		directoryManagementDialog,
+		isGenerating,
+		isLoadingConversation,
+		isWorkspaceOperationLocked,
+		removeDirectory,
+		clearOperation,
+	]);
 
 	// ---------------------------------------------------------
 	// Manual directory operation handlers
@@ -567,6 +721,8 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 				onSync={handleSyncDirectory}
 				onRetry={handleRetryDirectory}
 				onClearOperation={clearOperation}
+				onRenameDirectory={handleOpenRenameDirectory}
+				onRemoveDirectory={handleOpenRemoveDirectory}
 			/>
 
 			<ProjectConversations
@@ -646,16 +802,12 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 				}
 				chat={
 					<ChatContent
-						isInteractionDisabled={
-							isDeletingConversation ||
-							isWorkspaceBusy ||
-							isAddDirectoryDialogOpen
-						}
 						conversationId={visibleConversationId}
 						variant="project"
 						messages={messages}
 						isGenerating={isGenerating}
 						isLoadingConversation={isLoadingConversation}
+						isInteractionDisabled={isChatInteractionDisabled}
 						loadError={loadError}
 						clearLoadError={clearLoadError}
 						sendMessage={handleSendMessage}
@@ -673,6 +825,24 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 					isRegistering={isRegistering}
 					onClose={handleCloseAddDirectory}
 					onRegister={handleRegisterDirectory}
+				/>
+			)}
+
+			{directoryManagementDialog.type === 'rename' && (
+				<RenameDirectoryDialog
+					key={directoryManagementDialog.directory.id}
+					directory={directoryManagementDialog.directory}
+					onClose={handleCloseDirectoryManagementDialog}
+					onRename={handleRenameDirectory}
+				/>
+			)}
+
+			{directoryManagementDialog.type === 'remove' && (
+				<RemoveDirectoryDialog
+					key={directoryManagementDialog.directory.id}
+					directory={directoryManagementDialog.directory}
+					onClose={handleCloseDirectoryManagementDialog}
+					onRemove={handleRemoveDirectory}
 				/>
 			)}
 		</>

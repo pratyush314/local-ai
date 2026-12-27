@@ -5,4 +5,10 @@ export const workspaceKeys = {
 
 	byProject: (projectId: string) =>
 		[...workspaceKeys.directories(), projectId] as const,
+
+	availability: (projectId: string) =>
+		[...workspaceKeys.byProject(projectId), 'availability'] as const,
+
+	directoryAvailability: (projectId: string, directoryId: string) =>
+		[...workspaceKeys.availability(projectId), directoryId] as const,
 };
