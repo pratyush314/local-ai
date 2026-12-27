@@ -56,6 +56,10 @@ interface ProjectDirectoriesProps {
 	canAddDirectory: boolean;
 
 	onAddDirectory: () => void;
+
+	onRenameDirectory: (directory: WorkspaceDirectory) => void;
+
+	onRemoveDirectory: (directory: WorkspaceDirectory) => void;
 }
 
 export function ProjectDirectories({
@@ -77,6 +81,8 @@ export function ProjectDirectories({
 	onClearOperation,
 	canAddDirectory,
 	onAddDirectory,
+	onRenameDirectory,
+	onRemoveDirectory,
 }: ProjectDirectoriesProps) {
 	return (
 		<section
@@ -246,6 +252,8 @@ export function ProjectDirectories({
 							onSync={() => onSync(directory.id)}
 							onRetry={() => onRetry(directory.id)}
 							onClearOperation={() => onClearOperation(directory.id)}
+							onRename={() => onRenameDirectory(directory)}
+							onRemove={() => onRemoveDirectory(directory)}
 						/>
 					))}
 				</div>

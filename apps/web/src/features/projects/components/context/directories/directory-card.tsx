@@ -23,6 +23,9 @@ import { useCopyToClipboard } from '@/features/chat/hooks/use-copy-to-clipboard'
 import type { DirectoryOperationState } from '@/features/projects/types/workspace-directory-operation.types';
 
 import { DirectoryOperationSummary } from './directory-operation-summary';
+import { useWorkspaceDirectoryAvailability } from '@/features/projects/hooks/use-workspace-directory-availability';
+import { DirectoryActionsMenu } from './directory-actions-menu';
+import { DirectoryAvailability } from './directory-availability';
 
 interface DirectoryCardProps {
 	directory: WorkspaceDirectory;
@@ -32,14 +35,13 @@ interface DirectoryCardProps {
 	disabled: boolean;
 
 	onScan: () => void;
-
 	onIndex: () => void;
-
 	onSync: () => void;
-
 	onRetry: () => void;
-
 	onClearOperation: () => void;
+
+	onRename: () => void;
+	onRemove: () => void;
 }
 
 function getOperationTitle(operation: DirectoryOperationState): string {
@@ -77,8 +79,15 @@ export function DirectoryCard({
 	onSync,
 	onRetry,
 	onClearOperation,
+	onRename,
+	onRemove,
 }: DirectoryCardProps) {
 	const { copy, isCopied, hasError: hasCopyError } = useCopyToClipboard();
+
+	const availability = useWorkspaceDirectoryAvailability(
+		directory.projectId,
+		directory.id,
+	);
 
 	const isRunning = operation?.status === 'running';
 
@@ -106,6 +115,16 @@ export function DirectoryCard({
 						Status: {directory.status}
 					</p>
 				</div>
+
+				<DirectoryActionsMenu
+					disabled={actionsDisabled}
+					isCheckingAvailability={
+						availability.isChecking || availability.isPaused
+					}
+					onRename={onRename}
+					onRemove={onRemove}
+					onCheckAvailability={() => void availability.checkAvailability()}
+				/>
 			</div>
 
 			<div className="flex min-w-0 items-start gap-1 rounded-lg border border-border bg-background p-2">
@@ -145,6 +164,15 @@ export function DirectoryCard({
 					Directory path copied.
 				</span>
 			)}
+
+			<DirectoryAvailability
+				available={availability.available}
+				checkedAt={availability.checkedAt}
+				isChecking={availability.isChecking}
+				isError={availability.isError}
+				isPaused={availability.isPaused}
+				error={availability.error}
+			/>
 
 			<div className="space-y-1 text-xs text-muted-foreground">
 				<p>
