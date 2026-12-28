@@ -29,7 +29,8 @@ export function ProjectContextSheet({
 				id={id}
 				side="right"
 				className="
-					flex min-h-0 flex-col
+					flex h-dvh max-h-dvh
+					min-h-0 min-w-0 flex-col
 					gap-0 overflow-hidden
 					border-l border-border
 					bg-surface p-0
@@ -39,7 +40,7 @@ export function ProjectContextSheet({
 			>
 				<SheetHeader
 					className="
-						shrink-0 gap-1
+						min-w-0 shrink-0 gap-1
 						border-b border-border
 						px-4 py-4 pr-12
 						text-left
@@ -59,6 +60,7 @@ export function ProjectContextSheet({
 						min-h-0 min-w-0 flex-1
 						overflow-y-auto overflow-x-hidden
 						overscroll-contain
+						scrollbar-gutter-stable
 					"
 				>
 					{children}

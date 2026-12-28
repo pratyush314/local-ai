@@ -32,13 +32,20 @@ export function ProjectWorkspaceLayout({
 	onMobileContextOpenChange,
 }: ProjectWorkspaceLayoutProps) {
 	return (
-		<div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-			<div className="shrink-0">{header}</div>
+		<div
+			className="
+				@container/workspace
+				flex min-h-0 min-w-0 flex-1
+				flex-col overflow-hidden
+			"
+		>
+			<div className="min-w-0 shrink-0">{header}</div>
 
 			<div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
 				<section
 					aria-label="Project chat"
 					className="
+						@container/chat
 						flex min-h-0 min-w-0 flex-1
 						flex-col overflow-hidden
 					"

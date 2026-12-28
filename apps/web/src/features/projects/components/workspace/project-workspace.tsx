@@ -764,7 +764,7 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 						<ProjectWorkspaceHeader
 							projectName={project.name}
 							conversationTitle={title || null}
-							isGenerating={areConversationActionsDisabled}
+							isNewChatDisabled={areConversationActionsDisabled}
 							isDesktop={isDesktop}
 							isContextOpen={isContextOpen}
 							contextControlsId={contextId}

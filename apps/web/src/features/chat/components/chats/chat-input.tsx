@@ -48,6 +48,7 @@ export function ChatInput({
 		}
 
 		onSend(content);
+
 		setValue('');
 	};
 
@@ -68,20 +69,30 @@ export function ChatInput({
 	return (
 		<div
 			className={cn(
-				'mx-auto w-full shrink-0 pb-3 sm:pb-4',
+				'@container/composer',
+				'mx-auto min-w-0 w-full shrink-0',
+				'pb-[max(0.75rem,env(safe-area-inset-bottom))]',
+				'sm:pb-[max(1rem,env(safe-area-inset-bottom))]',
 				CHAT_LAYOUT.contentWidth,
 				CHAT_LAYOUT.contentPadding,
 			)}
 		>
 			<div
 				className={cn(
-					'rounded-2xl border border-border bg-surface',
+					'min-w-0 rounded-2xl',
+					'border border-border bg-surface',
 					'transition-colors duration-150',
+					'motion-reduce:transition-none',
 					'focus-within:border-ring',
 					disabled && 'opacity-60',
 				)}
 			>
-				<div className="px-3 pt-2">
+				<div
+					className="
+						min-w-0 px-2.5 pt-2
+						@min-[480px]/composer:px-3
+					"
+				>
 					<Textarea
 						ref={textareaRef}
 						value={value}
@@ -92,7 +103,7 @@ export function ChatInput({
 						placeholder={placeholder}
 						aria-label={placeholder}
 						className={cn(
-							'min-h-12 max-h-50 w-full resize-none',
+							'min-h-12 min-w-0 w-full resize-none',
 							'border-0 bg-transparent px-1 py-2',
 							'text-base leading-6 md:text-sm',
 							'outline-none ring-0 shadow-none',
@@ -101,38 +112,67 @@ export function ChatInput({
 							'focus-visible:ring-0',
 							'placeholder:text-muted-foreground',
 						)}
+						style={{
+							maxHeight: CHAT_LAYOUT.composerMaxHeight,
+						}}
 					/>
 				</div>
 
-				<div className="flex min-h-12 items-center justify-between gap-3 px-3 pb-3">
+				<div
+					className="
+						flex min-h-12 min-w-0
+						items-center justify-between
+						gap-2 px-2.5 pb-2.5
+						@min-[480px]/composer:gap-3
+						@min-[480px]/composer:px-3
+						@min-[480px]/composer:pb-3
+					"
+				>
 					<div className="min-w-0 flex-1">
 						{isGenerating ? (
 							<div
 								role="status"
-								className="flex items-center gap-2 text-xs text-muted-foreground"
+								className="
+									flex min-w-0 items-center gap-2
+									text-xs text-muted-foreground
+								"
 							>
 								<span
-									className="size-1.5 shrink-0 animate-pulse rounded-full bg-brand motion-reduce:animate-none"
+									className="
+										size-1.5 shrink-0
+										animate-pulse rounded-full
+										bg-brand
+										motion-reduce:animate-none
+									"
 									aria-hidden="true"
 								/>
 
-								<span>Generating response...</span>
+								<span className="truncate">Generating response...</span>
 							</div>
 						) : (
-							<p className="hidden text-xs text-muted-foreground md:block">
+							<p
+								className="
+									hidden text-xs
+									text-muted-foreground
+									@min-[400px]/composer:block
+									pointer-coarse:hidden
+								"
+							>
 								Shift + Enter for a new line
 							</p>
 						)}
 					</div>
 
 					{isGenerating ? (
-						<StopGenerationButton onStop={() => onStop?.()} />
+						<div className="shrink-0">
+							<StopGenerationButton onStop={() => onStop?.()} />
+						</div>
 					) : (
 						<Button
 							type="button"
 							variant="default"
 							size="icon"
-							className="size-9 rounded-lg"
+							className="size-9 shrink-0 rounded-lg"
 							disabled={!canSend}
 							onClick={submit}
 							aria-label="Send message"
@@ -143,7 +183,13 @@ export function ChatInput({
 				</div>
 			</div>
 
-			<p className="mt-2 text-center text-xs leading-5 text-muted-foreground">
+			<p
+				className="
+					mt-2 text-center text-xs
+					leading-4 text-muted-foreground
+					@min-[480px]/composer:leading-5
+				"
+			>
 				Local AI can make mistakes. Check important information.
 			</p>
 		</div>
