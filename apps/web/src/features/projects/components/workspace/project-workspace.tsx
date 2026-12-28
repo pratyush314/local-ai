@@ -39,6 +39,7 @@ import { ProjectWorkspaceSkeleton } from './project-workspace-skeleton';
 import { useWorkspaceDirectoryManagement } from '../../hooks/use-workspace-directory-management';
 import { RenameDirectoryDialog } from '../context/directories/rename-directory-dialog';
 import { RemoveDirectoryDialog } from '../context/directories/remove-directory-dialog';
+import { MEDIA_QUERIES } from '@/lib/layout/breakpoints';
 
 interface ProjectWorkspaceProps {
 	projectId: string;
@@ -316,6 +317,19 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 		},
 		[openContext, closeMobileContext],
 	);
+
+	const resolveDirectoryDialogFinalFocus = useCallback(() => {
+		const isDesktopViewport = window.matchMedia(
+			MEDIA_QUERIES.projectContext,
+		).matches;
+
+		if (!isDesktopViewport) {
+			// The context sheet manages focus when it reopens.
+			return false;
+		}
+
+		return contextToggleRef.current ?? false;
+	}, []);
 
 	// ---------------------------------------------------------
 	// Conversation handlers
@@ -754,9 +768,11 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 		<>
 			<ProjectWorkspaceLayout
 				contextId={contextId}
+				contextToggleRef={contextToggleRef}
 				isDesktop={isDesktop}
 				isDesktopContextOpen={isDesktopOpen}
 				isMobileContextOpen={isMobileOpen}
+				isWorkspaceDialogOpen={isWorkspaceDialogOpen}
 				onCloseDesktopContext={handleCloseDesktopContext}
 				onMobileContextOpenChange={handleMobileContextOpenChange}
 				header={
@@ -823,6 +839,7 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 				<AddWorkspaceDirectoryDialog
 					directories={directories}
 					isRegistering={isRegistering}
+					finalFocus={resolveDirectoryDialogFinalFocus}
 					onClose={handleCloseAddDirectory}
 					onRegister={handleRegisterDirectory}
 				/>
@@ -832,6 +849,7 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 				<RenameDirectoryDialog
 					key={directoryManagementDialog.directory.id}
 					directory={directoryManagementDialog.directory}
+					finalFocus={resolveDirectoryDialogFinalFocus}
 					onClose={handleCloseDirectoryManagementDialog}
 					onRename={handleRenameDirectory}
 				/>
@@ -841,6 +859,7 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 				<RemoveDirectoryDialog
 					key={directoryManagementDialog.directory.id}
 					directory={directoryManagementDialog.directory}
+					finalFocus={resolveDirectoryDialogFinalFocus}
 					onClose={handleCloseDirectoryManagementDialog}
 					onRemove={handleRemoveDirectory}
 				/>

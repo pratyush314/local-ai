@@ -20,6 +20,8 @@ import { Button } from '@/components/ui/button';
 
 import { Input } from '@/components/ui/input';
 
+import type { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
+
 import {
 	Dialog,
 	DialogContent,
@@ -43,6 +45,8 @@ interface AddWorkspaceDirectoryDialogProps {
 
 	isRegistering: boolean;
 
+	finalFocus?: DialogPrimitive.Popup.Props['finalFocus'];
+
 	onClose: () => void;
 
 	onRegister: (
@@ -56,6 +60,7 @@ export function AddWorkspaceDirectoryDialog({
 	isRegistering,
 	onClose,
 	onRegister,
+	finalFocus,
 }: AddWorkspaceDirectoryDialogProps) {
 	const [name, setName] = useState('');
 
@@ -116,6 +121,9 @@ export function AddWorkspaceDirectoryDialog({
 
 				return currentName;
 			});
+			nameInputRef.current?.focus({
+				preventScroll: true,
+			});
 		} catch (error) {
 			setError(
 				error instanceof Error
@@ -130,7 +138,7 @@ export function AddWorkspaceDirectoryDialog({
 	}
 
 	function handleRemoveFolder() {
-		if (isBusy) {
+		if (operationRef.current || isBusy) {
 			return;
 		}
 
@@ -182,16 +190,35 @@ export function AddWorkspaceDirectoryDialog({
 		}
 	}
 
+	function handleCancel() {
+		if (operationRef.current || isBusy) {
+			return;
+		}
+
+		onClose();
+	}
+
 	return (
 		<Dialog
 			open
-			onOpenChange={(open) => {
-				if (!open && !isBusy) {
-					onClose();
+			onOpenChange={(open, eventDetails) => {
+				if (open) {
+					return;
 				}
+
+				if (operationRef.current || isBusy) {
+					eventDetails.cancel();
+					return;
+				}
+
+				onClose();
 			}}
 		>
-			<DialogContent initialFocus={nameInputRef} showCloseButton={!isBusy}>
+			<DialogContent
+				initialFocus={nameInputRef}
+				finalFocus={finalFocus}
+				showCloseButton={!isBusy}
+			>
 				<DialogHeader>
 					<div className="mb-2 flex size-11 items-center justify-center rounded-xl bg-brand/10 text-brand">
 						<FolderPlus className="size-5" aria-hidden="true" />
@@ -368,7 +395,7 @@ export function AddWorkspaceDirectoryDialog({
 							type="button"
 							variant="outline"
 							disabled={isBusy}
-							onClick={onClose}
+							onClick={handleCancel}
 						>
 							Cancel
 						</Button>

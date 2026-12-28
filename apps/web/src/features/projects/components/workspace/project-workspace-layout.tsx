@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 
 import { ProjectContextPanel } from './project-context-panel';
 import { ProjectContextSheet } from './project-context-sheet';
@@ -12,9 +12,13 @@ interface ProjectWorkspaceLayoutProps {
 
 	contextId: string;
 
+	contextToggleRef: RefObject<HTMLButtonElement | null>;
+
 	isDesktop: boolean;
 	isDesktopContextOpen: boolean;
 	isMobileContextOpen: boolean;
+
+	isWorkspaceDialogOpen: boolean;
 
 	onCloseDesktopContext: () => void;
 	onMobileContextOpenChange: (open: boolean) => void;
@@ -25,27 +29,24 @@ export function ProjectWorkspaceLayout({
 	chat,
 	context,
 	contextId,
+	contextToggleRef,
 	isDesktop,
 	isDesktopContextOpen,
 	isMobileContextOpen,
+	isWorkspaceDialogOpen,
 	onCloseDesktopContext,
 	onMobileContextOpenChange,
 }: ProjectWorkspaceLayoutProps) {
+	const isContextSheetVisible = isMobileContextOpen && !isWorkspaceDialogOpen;
+
 	return (
-		<div
-			className="
-				@container/workspace
-				flex min-h-0 min-w-0 flex-1
-				flex-col overflow-hidden
-			"
-		>
-			<div className="min-w-0 shrink-0">{header}</div>
+		<div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+			<div className="shrink-0">{header}</div>
 
 			<div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
 				<section
 					aria-label="Project chat"
 					className="
-						@container/chat
 						flex min-h-0 min-w-0 flex-1
 						flex-col overflow-hidden
 					"
@@ -67,8 +68,16 @@ export function ProjectWorkspaceLayout({
 			{!isDesktop && (
 				<ProjectContextSheet
 					id={contextId}
-					open={isMobileContextOpen}
-					onOpenChange={onMobileContextOpenChange}
+					open={isContextSheetVisible}
+					restoreFocus={!isWorkspaceDialogOpen}
+					contextToggleRef={contextToggleRef}
+					onOpenChange={(open) => {
+						if (isWorkspaceDialogOpen) {
+							return;
+						}
+
+						onMobileContextOpenChange(open);
+					}}
 				>
 					{context}
 				</ProjectContextSheet>

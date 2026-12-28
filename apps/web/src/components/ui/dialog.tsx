@@ -35,11 +35,13 @@ function DialogOverlay({
 			className={cn(
 				'fixed inset-0 z-50 bg-black/60',
 				'supports-backdrop-filter:backdrop-blur-sm',
+
+				'motion-safe:transition-opacity',
 				'motion-safe:duration-150',
-				'motion-safe:data-open:animate-in',
-				'motion-safe:data-open:fade-in-0',
-				'motion-safe:data-closed:animate-out',
-				'motion-safe:data-closed:fade-out-0',
+
+				'data-starting-style:opacity-0',
+				'data-ending-style:opacity-0',
+
 				className,
 			)}
 			{...props}
@@ -65,20 +67,35 @@ function DialogContent({
 				data-slot="dialog-content"
 				className={cn(
 					'fixed left-1/2 top-1/2 z-50',
-					'w-[calc(100%-2rem)] max-w-md',
-					'max-h-[calc(100dvh-2rem)]',
+
+					'grid min-w-0 gap-5',
+
+					'w-[calc(100%-1.5rem)] max-w-md',
+					'sm:w-[calc(100%-2rem)]',
+
+					'max-h-[calc(100dvh-1.5rem)]',
+					'sm:max-h-[calc(100dvh-2rem)]',
+
 					'-translate-x-1/2 -translate-y-1/2',
-					'overflow-y-auto overscroll-contain',
+
+					'overflow-y-auto overflow-x-hidden',
+					'overscroll-contain',
+
 					'rounded-2xl border border-border',
-					'bg-popover p-6 text-popover-foreground',
+					'bg-popover p-4 sm:p-6',
+					'text-popover-foreground',
+
 					'shadow-xl outline-none',
+
+					'motion-safe:transition',
 					'motion-safe:duration-150',
-					'motion-safe:data-open:animate-in',
-					'motion-safe:data-open:fade-in-0',
-					'motion-safe:data-open:zoom-in-95',
-					'motion-safe:data-closed:animate-out',
-					'motion-safe:data-closed:fade-out-0',
-					'motion-safe:data-closed:zoom-out-95',
+
+					'data-starting-style:opacity-0',
+					'data-ending-style:opacity-0',
+
+					'motion-safe:data-starting-style:scale-95',
+					'motion-safe:data-ending-style:scale-95',
+
 					className,
 				)}
 				{...props}
@@ -94,8 +111,9 @@ function DialogContent({
 								size="icon"
 								aria-label="Close dialog"
 								className="
-									absolute right-3 top-3
-									size-8 text-muted-foreground
+									absolute right-2 top-2
+									size-10 text-muted-foreground
+									sm:right-3 sm:top-3 sm:size-8
 								"
 							/>
 						}
@@ -112,7 +130,7 @@ function DialogHeader({ className, ...props }: React.ComponentProps<'div'>) {
 	return (
 		<div
 			data-slot="dialog-header"
-			className={cn('flex flex-col gap-2', className)}
+			className={cn('flex min-w-0 flex-col gap-2 pr-9', className)}
 			{...props}
 		/>
 	);
@@ -125,6 +143,10 @@ function DialogFooter({ className, ...props }: React.ComponentProps<'div'>) {
 			className={cn(
 				'flex flex-col-reverse gap-2',
 				'sm:flex-row sm:justify-end',
+
+				'[&>button]:min-h-11',
+				'sm:[&>button]:min-h-9',
+
 				className,
 			)}
 			{...props}
@@ -136,7 +158,11 @@ function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
 	return (
 		<DialogPrimitive.Title
 			data-slot="dialog-title"
-			className={cn('text-xl font-semibold tracking-tight', className)}
+			className={cn(
+				'wrap-anywhere text-lg font-semibold',
+				'tracking-tight sm:text-xl',
+				className,
+			)}
 			{...props}
 		/>
 	);
@@ -149,7 +175,11 @@ function DialogDescription({
 	return (
 		<DialogPrimitive.Description
 			data-slot="dialog-description"
-			className={cn('text-sm leading-relaxed text-muted-foreground', className)}
+			className={cn(
+				'wrap-anywhere text-sm leading-relaxed',
+				'text-muted-foreground',
+				className,
+			)}
 			{...props}
 		/>
 	);
