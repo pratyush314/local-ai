@@ -22,7 +22,7 @@ interface ProjectWorkspaceHeaderProps {
 	projectName: string;
 	conversationTitle: string | null;
 
-	isGenerating: boolean;
+	isNewChatDisabled: boolean;
 
 	isDesktop: boolean;
 	isContextOpen: boolean;
@@ -37,7 +37,7 @@ interface ProjectWorkspaceHeaderProps {
 export function ProjectWorkspaceHeader({
 	projectName,
 	conversationTitle,
-	isGenerating,
+	isNewChatDisabled,
 	isDesktop,
 	isContextOpen,
 	contextControlsId,
@@ -55,10 +55,13 @@ export function ProjectWorkspaceHeader({
 		<header
 			className="
 				flex h-14 min-w-0 shrink-0
-				items-center gap-2
+				items-center gap-1.5
 				border-b border-border
-				bg-background px-3
-				sm:gap-3 sm:px-4
+				bg-background px-2
+				@min-[480px]/workspace:gap-2
+				@min-[480px]/workspace:px-3
+				@min-[640px]/workspace:gap-3
+				@min-[640px]/workspace:px-4
 			"
 		>
 			<div className="shrink-0 md:hidden">
@@ -87,8 +90,8 @@ export function ProjectWorkspaceHeader({
 				className="
 					hidden size-9 shrink-0
 					items-center justify-center
-					rounded-lg bg-brand/10
-					text-brand sm:flex
+					rounded-lg bg-brand/10 text-brand
+					@min-[640px]/workspace:flex
 				"
 			>
 				<Folder className="size-4" aria-hidden="true" />
@@ -116,27 +119,33 @@ export function ProjectWorkspaceHeader({
 				</p>
 			</div>
 
-			<div className="flex shrink-0 items-center gap-1 sm:gap-2">
+			<div
+				className="
+					flex shrink-0 items-center gap-1
+					@min-[640px]/workspace:gap-2
+				"
+			>
 				<Button
 					type="button"
 					variant="outline"
 					size="sm"
-					disabled={isGenerating}
+					disabled={isNewChatDisabled}
 					onClick={onNewChat}
 					aria-label="New project conversation"
 					title={
-						isGenerating
-							? 'Stop generation before starting a new chat'
+						isNewChatDisabled
+							? 'Unavailable during the current operation'
 							: 'New project conversation'
 					}
 					className="
-						size-8 gap-1.5 px-0
-						sm:w-auto sm:px-3
+						size-8 shrink-0 gap-1.5 px-0
+						@min-[480px]/workspace:w-auto
+						@min-[480px]/workspace:px-3
 					"
 				>
 					<Plus className="size-4" aria-hidden="true" />
 
-					<span className="hidden sm:inline">New chat</span>
+					<span className="hidden @min-[480px]/workspace:inline">New chat</span>
 				</Button>
 
 				<Button

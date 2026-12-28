@@ -32,24 +32,23 @@ export function ProjectContextPanel({
 				}
 			}}
 			className="
-				min-h-0 w-80 shrink-0
+				hidden min-h-0 min-w-0 w-80 shrink-0
 				flex-col overflow-hidden
 				border-l border-border
 				bg-surface
-				xl:flex
-				hidden
-				[&[hidden]]:hidden
+				xl:flex 2xl:w-88
+				[[hidden]]:hidden
 			"
 		>
 			<header
 				className="
-					flex h-12 shrink-0
+					flex h-12 min-w-0 shrink-0
 					items-center justify-between
 					gap-3 border-b border-border
 					px-4
 				"
 			>
-				<h2 className="text-sm font-semibold">Project context</h2>
+				<h2 className="truncate text-sm font-semibold">Project context</h2>
 
 				<Button
 					type="button"
@@ -58,7 +57,7 @@ export function ProjectContextPanel({
 					onClick={onClose}
 					aria-label="Collapse project context"
 					title="Collapse project context"
-					className="text-muted-foreground"
+					className="shrink-0 text-muted-foreground"
 				>
 					<PanelRightClose className="size-4" aria-hidden="true" />
 				</Button>
@@ -69,9 +68,10 @@ export function ProjectContextPanel({
 					min-h-0 min-w-0 flex-1
 					overflow-y-auto overflow-x-hidden
 					overscroll-contain
+					scrollbar-gutter-stable
 				"
 			>
-				{isOpen && children}
+				{children}
 			</div>
 		</aside>
 	);
