@@ -8,9 +8,13 @@ import { MessageList } from '../messages/message-list';
 import { ChatEmptyState } from './chat-empty-state';
 import { ChatInput } from './chat-input';
 import { SubmitChatMessage } from '../../types/chat-submission.types';
+import { ChatDraftIdentity } from '../../types/chat-draft.types';
 
 interface ChatContentProps {
 	conversationId: string | null;
+
+	draftIdentity: ChatDraftIdentity;
+
 	variant?: 'global' | 'project';
 
 	messages: Parameters<typeof MessageList>[0]['messages'];
@@ -31,6 +35,7 @@ interface ChatContentProps {
 
 export function ChatContent({
 	conversationId,
+	draftIdentity,
 	variant = 'global',
 	messages,
 	isGenerating,
@@ -130,6 +135,7 @@ export function ChatContent({
 			)}
 
 			<ChatInput
+				draftIdentity={draftIdentity}
 				onSend={sendMessage}
 				onStop={stopGeneration}
 				isGenerating={isGenerating}

@@ -8,26 +8,30 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 
 import { useMediaQuery } from '@/hooks/use-media-query';
-
 import { MEDIA_QUERIES } from '@/lib/layout/breakpoints';
-
 import { cn } from '@/lib/utils';
 
 import { CHAT_LAYOUT } from '../../constants/chat-layout';
 
 import { useAutosizeTextarea } from '../../hooks/use-autosize-textarea';
-
 import { useComposerMaxHeight } from '../../hooks/use-composer-max-height';
+import { useChatDraft } from '../../hooks/use-chat-draft';
 
 import { resolveChatComposerKeyboardAction } from '../../lib/chat-composer-keyboard';
 
 import { getChatSubmissionError } from '../../lib/chat-submission';
+
+import { getChatDraftKey } from '../../stores/chat-draft.store';
+
+import type { ChatDraftIdentity } from '../../types/chat-draft.types';
 
 import type { SubmitChatMessage } from '../../types/chat-submission.types';
 
 import { StopGenerationButton } from '../buttons/stop-generation-button';
 
 interface ChatInputProps {
+	draftIdentity: ChatDraftIdentity;
+
 	onSend?: SubmitChatMessage;
 	onStop?: () => void;
 
@@ -37,7 +41,14 @@ interface ChatInputProps {
 	placeholder?: string;
 }
 
+interface ChatInputFeedback {
+	draftKey: string;
+	message: string;
+}
+
 export function ChatInput({
+	draftIdentity,
+
 	onSend,
 	onStop,
 
@@ -46,13 +57,18 @@ export function ChatInput({
 
 	placeholder = 'Message Local AI...',
 }: ChatInputProps) {
-	const [value, setValue] = useState('');
+	const { value, setValue, clear } = useChatDraft(draftIdentity);
 
-	const [submissionError, setSubmissionError] = useState<string | null>(null);
+	const draftKey = getChatDraftKey(draftIdentity);
+
+	const [feedback, setFeedback] = useState<ChatInputFeedback | null>(null);
+
+	const submissionError =
+		feedback?.draftKey === draftKey ? feedback.message : null;
 
 	const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-	const isComposingRef = useRef(false);
+	const composingDraftKeyRef = useRef<string | null>(null);
 
 	const isCoarsePointer = useMediaQuery(MEDIA_QUERIES.coarsePointer);
 
@@ -66,24 +82,30 @@ export function ChatInput({
 		Boolean(onSend) && Boolean(normalizedContent) && !disabled && !isGenerating;
 
 	const submit = () => {
-		if (!canSend || !onSend || isComposingRef.current) {
+		if (!canSend || !onSend || composingDraftKeyRef.current === draftKey) {
 			return;
 		}
 
-		setSubmissionError(null);
+		setFeedback(null);
 
 		try {
 			const result = onSend(normalizedContent);
 
 			if (!result.accepted) {
-				setSubmissionError(getChatSubmissionError(result.reason));
+				setFeedback({
+					draftKey,
+					message: getChatSubmissionError(result.reason),
+				});
 
 				return;
 			}
 
-			setValue('');
+			clear();
 		} catch {
-			setSubmissionError(getChatSubmissionError('submission-failed'));
+			setFeedback({
+				draftKey,
+				message: getChatSubmissionError('submission-failed'),
+			});
 		}
 	};
 
@@ -104,7 +126,7 @@ export function ChatInput({
 				repeat: event.repeat,
 
 				isComposing:
-					isComposingRef.current ||
+					composingDraftKeyRef.current === draftKey ||
 					event.nativeEvent.isComposing ||
 					event.keyCode === 229,
 			},
@@ -165,17 +187,17 @@ export function ChatInput({
 						onChange={(event) => {
 							setValue(event.target.value);
 
-							setSubmissionError(null);
+							setFeedback(null);
 						}}
 						onKeyDown={handleKeyDown}
 						onCompositionStart={() => {
-							isComposingRef.current = true;
+							composingDraftKeyRef.current = draftKey;
 						}}
 						onCompositionEnd={() => {
-							isComposingRef.current = false;
+							composingDraftKeyRef.current = null;
 						}}
 						onBlur={() => {
-							isComposingRef.current = false;
+							composingDraftKeyRef.current = null;
 						}}
 						className="
 							block box-border
