@@ -31,16 +31,18 @@ export function resolveChatComposerKeyboardAction(
 
 	const isDefaultSubmission = !options.isCoarsePointer;
 
-	if (!isExplicitSubmission && !isDefaultSubmission) {
-		return 'native';
-	}
+	const isSubmissionShortcut = isExplicitSubmission || isDefaultSubmission;
 
-	if (!options.canSubmit) {
-		return isExplicitSubmission ? 'prevent' : 'native';
+	if (!isSubmissionShortcut) {
+		return 'native';
 	}
 
 	if (input.repeat) {
 		return 'prevent';
+	}
+
+	if (!options.canSubmit) {
+		return isExplicitSubmission ? 'prevent' : 'native';
 	}
 
 	return 'submit';

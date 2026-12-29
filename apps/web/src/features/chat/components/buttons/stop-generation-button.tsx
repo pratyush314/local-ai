@@ -14,7 +14,11 @@ export function StopGenerationButton({ onStop }: StopGenerationButtonProps) {
 			type="button"
 			variant="outline"
 			size="icon"
-			className="size-9 rounded-lg"
+			className="
+				size-9 shrink-0 rounded-lg
+				pointer-coarse:size-11
+				motion-reduce:transition-none
+			"
 			onClick={onStop}
 			aria-label="Stop generation"
 			title="Stop generation"
