@@ -2,7 +2,17 @@
 
 import { useCallback, useMemo, useRef, useState } from 'react';
 
+import {
+	getChatSubmissionError,
+	rejectChatSubmission,
+} from '../lib/chat-submission';
+
 import type { ChatStreamProcessorHandlers } from '../lib/chat-stream';
+
+import type {
+	ChatSubmissionRejectionReason,
+	ChatSubmissionResult,
+} from '../types/chat-submission.types';
 
 import { useChatActions } from './use-chat-actions';
 import { useChatConversation } from './use-chat-conversation';
@@ -11,8 +21,11 @@ import { useChatStream } from './use-chat-stream';
 
 export interface UseChatOptions {
 	conversationId: string | null;
+
 	onConversationChange: (conversationId: string) => void;
+
 	onConversationUpdated: () => void;
+
 	projectId?: string | null;
 }
 
@@ -31,26 +44,36 @@ export function useChat({
 
 	const skipNextLoadRef = useRef<string | null>(null);
 
-	const setSkipNextLoad = useCallback((conversationId: string) => {
-		skipNextLoadRef.current = conversationId;
+	const setSkipNextLoad = useCallback((id: string) => {
+		skipNextLoadRef.current = id;
 	}, []);
 
 	const streamHandlers = useMemo<ChatStreamProcessorHandlers>(
 		() => ({
 			setConversation: chatState.setConversation,
+
 			setTitle: chatState.setTitle,
+
 			setGenerating: chatState.setGenerating,
+
 			addMessage: chatState.addMessage,
+
 			replaceMessageId: chatState.replaceMessageId,
+
 			appendToken: chatState.appendToken,
+
 			setMessageStatus: chatState.setMessageStatus,
+
 			failStreamingMessages: chatState.failStreamingMessages,
+
 			cancelStreamingMessages: chatState.cancelStreamingMessages,
 
 			setLoadError: setStreamError,
 
 			onConversationChange,
+
 			onConversationUpdated,
+
 			setSkipNextLoad,
 		}),
 		[
@@ -75,75 +98,176 @@ export function useChat({
 
 	const conversation = useChatConversation({
 		conversationId,
+
 		projectId: projectId ?? null,
+
 		setConversationData: chatState.setConversationData,
-		setConversation: chatState.setConversation,
+
 		reset: chatState.reset,
+
 		abortGeneration: chatStream.abortGeneration,
+
 		skipNextLoadRef,
 	});
 
 	const stateActions = useMemo(
 		() => ({
 			addOptimisticUserMessage: chatState.addOptimisticUserMessage,
-			setGenerating: chatState.setGenerating,
+
 			truncateMessages: chatState.truncateMessages,
+
 			editMessageLocally: chatState.editMessageLocally,
-			cancelStreamingMessages: chatState.cancelStreamingMessages,
 		}),
 		[
 			chatState.addOptimisticUserMessage,
-			chatState.setGenerating,
 			chatState.truncateMessages,
 			chatState.editMessageLocally,
-			chatState.cancelStreamingMessages,
 		],
 	);
 
 	const streamActions = useMemo(
 		() => ({
 			startStream: chatStream.startStream,
+
 			stopGeneration: chatStream.stopGeneration,
+
+			isGenerationLocked: chatStream.isGenerationLocked,
 		}),
-		[chatStream.startStream, chatStream.stopGeneration],
+		[
+			chatStream.startStream,
+			chatStream.stopGeneration,
+			chatStream.isGenerationLocked,
+		],
 	);
 
-	const actions = useChatActions({
+	const {
+		sendMessage: executeSendMessage,
+		editMessage: executeEditMessage,
+		regenerateMessage: executeRegenerateMessage,
+		stopGeneration,
+	} = useChatActions({
 		state: chatState.state,
 		stateActions,
 		streamActions,
 		projectId,
 	});
 
-	const visibleState =
-		chatState.state.conversationId === conversationId || !conversationId
-			? chatState.state
-			: {
-					...chatState.state,
-					conversationId,
-					messages: [],
-					title: 'New conversation',
-					isGenerating: false,
-				};
+	const doesConversationMatch =
+		chatState.state.conversationId === conversationId;
 
-	const loadError = conversation.loadError ?? streamError;
+	const isConversationReady =
+		conversation.isConversationReady && doesConversationMatch;
+
+	const getActionRejectionReason =
+		useCallback((): ChatSubmissionRejectionReason | null => {
+			if (chatState.state.isGenerating || chatStream.isGenerationLocked()) {
+				return 'generation-in-progress';
+			}
+
+			if (conversation.isLoadingConversation) {
+				return 'conversation-loading';
+			}
+
+			if (!isConversationReady) {
+				return 'conversation-unavailable';
+			}
+
+			return null;
+		}, [
+			chatState.state.isGenerating,
+			chatStream,
+			conversation.isLoadingConversation,
+			isConversationReady,
+		]);
+
+	const sendMessage = useCallback(
+		(content: string): ChatSubmissionResult => {
+			const reason = getActionRejectionReason();
+
+			if (reason) {
+				return rejectChatSubmission(reason);
+			}
+
+			return executeSendMessage(content);
+		},
+		[executeSendMessage, getActionRejectionReason],
+	);
+
+	const editMessage = useCallback(
+		async (messageId: string, content: string): Promise<void> => {
+			const reason = getActionRejectionReason();
+
+			if (reason) {
+				throw new Error(getChatSubmissionError(reason));
+			}
+
+			await executeEditMessage(messageId, content);
+		},
+		[executeEditMessage, getActionRejectionReason],
+	);
+
+	const regenerateMessage = useCallback(
+		async (messageId: string): Promise<void> => {
+			const reason = getActionRejectionReason();
+
+			if (reason) {
+				throw new Error(getChatSubmissionError(reason));
+			}
+
+			await executeRegenerateMessage(messageId);
+		},
+		[executeRegenerateMessage, getActionRejectionReason],
+	);
+	const visibleState = doesConversationMatch
+		? chatState.state
+		: {
+				...chatState.state,
+
+				conversationId,
+
+				messages: [],
+
+				title: 'New conversation',
+
+				isGenerating: false,
+			};
+
+	const visibleStreamError =
+		streamError?.conversationId === conversationId ? streamError : null;
+
+	const loadError = conversation.loadError ?? visibleStreamError;
 
 	const clearLoadError = useCallback(() => {
 		conversation.clearLoadError();
+
 		setStreamError(null);
 	}, [conversation]);
 
 	return {
 		conversationId: visibleState.conversationId,
+
 		messages: visibleState.messages,
+
 		title: visibleState.title,
+
 		isGenerating: visibleState.isGenerating,
+
+		isGenerationLocked: chatStream.isGenerationLocked,
+
 		isLoadingConversation: conversation.isLoadingConversation,
-		loadError: loadError,
-		clearLoadError: clearLoadError,
-		sendMessage: actions.sendMessage,
-		regenerateMessage: actions.regenerateMessage,
-		editMessage: actions.editMessage,
-		stopGeneration: actions.stopGeneration,
+
+		isConversationReady,
+
+		loadError,
+
+		clearLoadError,
+
+		sendMessage,
+
+		editMessage,
+
+		regenerateMessage,
+
+		stopGeneration,
 	};
 }

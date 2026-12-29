@@ -1,6 +1,8 @@
 'use client';
 
-import { useId, useRef, useState } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
+
+import type { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 
 import type { WorkspaceDirectory } from '@local-ai/contracts/workspace';
 
@@ -16,14 +18,21 @@ import {
 	DialogTitle,
 } from '@/components/ui/dialog';
 
+import { WORKSPACE_DIRECTORY_NAME_MAX_LENGTH } from '@/features/projects/lib/workspace-directory-validation';
+
 interface RenameDirectoryDialogProps {
 	directory: WorkspaceDirectory;
+
+	finalFocus?: DialogPrimitive.Popup.Props['finalFocus'];
+
 	onClose: () => void;
+
 	onRename: (name: string) => Promise<void>;
 }
 
 export function RenameDirectoryDialog({
 	directory,
+	finalFocus,
 	onClose,
 	onRename,
 }: RenameDirectoryDialogProps) {
@@ -35,18 +44,25 @@ export function RenameDirectoryDialog({
 
 	const [name, setName] = useState(directory.name);
 	const [isSubmitting, setIsSubmitting] = useState(false);
-
 	const [error, setError] = useState<string | null>(null);
 
 	const normalizedName = name.trim();
 
 	const canSubmit =
 		normalizedName.length > 0 &&
-		normalizedName.length <= 120 &&
+		normalizedName.length <= WORKSPACE_DIRECTORY_NAME_MAX_LENGTH &&
 		normalizedName !== directory.name &&
 		!isSubmitting;
 
-	async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+	function handleCancel() {
+		if (submissionLockRef.current) {
+			return;
+		}
+
+		onClose();
+	}
+
+	async function handleSubmit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 
 		if (!canSubmit || submissionLockRef.current) {
@@ -54,6 +70,7 @@ export function RenameDirectoryDialog({
 		}
 
 		submissionLockRef.current = true;
+
 		setIsSubmitting(true);
 		setError(null);
 
@@ -76,13 +93,24 @@ export function RenameDirectoryDialog({
 	return (
 		<Dialog
 			open
-			onOpenChange={(open) => {
-				if (!open && !submissionLockRef.current) {
-					onClose();
+			onOpenChange={(open, eventDetails) => {
+				if (open) {
+					return;
 				}
+
+				if (submissionLockRef.current) {
+					eventDetails.cancel();
+					return;
+				}
+
+				onClose();
 			}}
 		>
-			<DialogContent initialFocus={inputRef} showCloseButton={!isSubmitting}>
+			<DialogContent
+				initialFocus={inputRef}
+				finalFocus={finalFocus}
+				showCloseButton={!isSubmitting}
+			>
 				<DialogHeader>
 					<DialogTitle>Rename workspace folder</DialogTitle>
 
@@ -92,7 +120,7 @@ export function RenameDirectoryDialog({
 					</DialogDescription>
 				</DialogHeader>
 
-				<form onSubmit={handleSubmit} className="space-y-4">
+				<form onSubmit={handleSubmit} className="min-w-0 space-y-4">
 					<div className="space-y-2">
 						<label htmlFor={inputId} className="text-sm font-medium">
 							Folder name
@@ -102,7 +130,7 @@ export function RenameDirectoryDialog({
 							ref={inputRef}
 							id={inputId}
 							value={name}
-							maxLength={120}
+							maxLength={WORKSPACE_DIRECTORY_NAME_MAX_LENGTH}
 							required
 							disabled={isSubmitting}
 							aria-invalid={Boolean(error)}
@@ -113,12 +141,12 @@ export function RenameDirectoryDialog({
 							}}
 						/>
 
-						<p className="text-right text-xs text-muted-foreground">
-							{name.length}/120
+						<p className="text-right text-xs tabular-nums text-muted-foreground">
+							{name.length}/{WORKSPACE_DIRECTORY_NAME_MAX_LENGTH}
 						</p>
 					</div>
 
-					<div className="rounded-lg border border-border bg-background p-3">
+					<div className="min-w-0 rounded-lg border border-border bg-background p-3">
 						<p className="mb-1 text-xs font-medium">Local folder path</p>
 
 						<p className="wrap-anywhere font-mono text-xs text-muted-foreground">
@@ -127,8 +155,18 @@ export function RenameDirectoryDialog({
 					</div>
 
 					{error && (
-						<p id={errorId} role="alert" className="text-sm text-destructive">
+						<p
+							id={errorId}
+							role="alert"
+							className="wrap-anywhere text-sm text-destructive"
+						>
 							{error}
+						</p>
+					)}
+
+					{isSubmitting && (
+						<p role="status" className="text-xs text-muted-foreground">
+							Saving folder name...
 						</p>
 					)}
 
@@ -137,7 +175,7 @@ export function RenameDirectoryDialog({
 							type="button"
 							variant="outline"
 							disabled={isSubmitting}
-							onClick={onClose}
+							onClick={handleCancel}
 						>
 							Cancel
 						</Button>

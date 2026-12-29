@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 
 import {
 	Sheet,
@@ -13,13 +13,21 @@ import {
 interface ProjectContextSheetProps {
 	id: string;
 	open: boolean;
+
+	restoreFocus: boolean;
+
+	contextToggleRef: RefObject<HTMLButtonElement | null>;
+
 	onOpenChange: (open: boolean) => void;
+
 	children: ReactNode;
 }
 
 export function ProjectContextSheet({
 	id,
 	open,
+	restoreFocus,
+	contextToggleRef,
 	onOpenChange,
 	children,
 }: ProjectContextSheetProps) {
@@ -28,9 +36,9 @@ export function ProjectContextSheet({
 			<SheetContent
 				id={id}
 				side="right"
+				finalFocus={restoreFocus ? contextToggleRef : false}
 				className="
-					flex h-dvh max-h-dvh
-					min-h-0 min-w-0 flex-col
+					flex min-h-0 flex-col
 					gap-0 overflow-hidden
 					border-l border-border
 					bg-surface p-0
@@ -40,9 +48,9 @@ export function ProjectContextSheet({
 			>
 				<SheetHeader
 					className="
-						min-w-0 shrink-0 gap-1
+						shrink-0 gap-1
 						border-b border-border
-						px-4 py-4 pr-12
+						px-4 py-4 pr-14
 						text-left
 					"
 				>
@@ -60,7 +68,7 @@ export function ProjectContextSheet({
 						min-h-0 min-w-0 flex-1
 						overflow-y-auto overflow-x-hidden
 						overscroll-contain
-						scrollbar-gutter-stable
+						pb-[env(safe-area-inset-bottom)]
 					"
 				>
 					{children}

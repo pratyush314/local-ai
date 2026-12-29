@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { MessageList } from '../messages/message-list';
 import { ChatEmptyState } from './chat-empty-state';
 import { ChatInput } from './chat-input';
+import { SubmitChatMessage } from '../../types/chat-submission.types';
 
 interface ChatContentProps {
 	conversationId: string | null;
@@ -21,7 +22,7 @@ interface ChatContentProps {
 	loadError: { message: string } | null;
 
 	clearLoadError: () => void;
-	sendMessage: (content: string) => void;
+	sendMessage: SubmitChatMessage;
 	stopGeneration: () => void;
 
 	editMessage: Parameters<typeof MessageList>[0]['onEditMessage'];

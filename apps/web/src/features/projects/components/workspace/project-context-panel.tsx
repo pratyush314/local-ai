@@ -25,30 +25,43 @@ export function ProjectContextPanel({
 			aria-label="Project context"
 			hidden={!isOpen}
 			onKeyDown={(event) => {
-				if (event.key === 'Escape' && !event.defaultPrevented) {
-					event.preventDefault();
-
-					onClose();
+				if (
+					event.key !== 'Escape' ||
+					event.defaultPrevented ||
+					event.nativeEvent.isComposing
+				) {
+					return;
 				}
+
+				if (
+					!(event.target instanceof Node) ||
+					!event.currentTarget.contains(event.target)
+				) {
+					return;
+				}
+
+				event.preventDefault();
+				onClose();
 			}}
 			className="
-				hidden min-h-0 min-w-0 w-80 shrink-0
+				min-h-0 w-80 shrink-0
 				flex-col overflow-hidden
 				border-l border-border
 				bg-surface
-				xl:flex 2xl:w-88
+				xl:flex
+				hidden
 				[[hidden]]:hidden
 			"
 		>
 			<header
 				className="
-					flex h-12 min-w-0 shrink-0
+					flex h-12 shrink-0
 					items-center justify-between
 					gap-3 border-b border-border
 					px-4
 				"
 			>
-				<h2 className="truncate text-sm font-semibold">Project context</h2>
+				<h2 className="text-sm font-semibold">Project context</h2>
 
 				<Button
 					type="button"
@@ -57,7 +70,7 @@ export function ProjectContextPanel({
 					onClick={onClose}
 					aria-label="Collapse project context"
 					title="Collapse project context"
-					className="shrink-0 text-muted-foreground"
+					className="text-muted-foreground"
 				>
 					<PanelRightClose className="size-4" aria-hidden="true" />
 				</Button>
@@ -68,10 +81,9 @@ export function ProjectContextPanel({
 					min-h-0 min-w-0 flex-1
 					overflow-y-auto overflow-x-hidden
 					overscroll-contain
-					scrollbar-gutter-stable
 				"
 			>
-				{children}
+				{isOpen && children}
 			</div>
 		</aside>
 	);

@@ -2,7 +2,9 @@
 
 import { useRef, useState } from 'react';
 
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, LoaderCircle } from 'lucide-react';
+
+import type { AlertDialog as AlertDialogPrimitive } from '@base-ui/react/alert-dialog';
 
 import type { WorkspaceDirectory } from '@local-ai/contracts/workspace';
 
@@ -19,16 +21,23 @@ import {
 
 interface RemoveDirectoryDialogProps {
 	directory: WorkspaceDirectory;
+
+	finalFocus?: AlertDialogPrimitive.Popup.Props['finalFocus'];
+
 	onClose: () => void;
+
 	onRemove: () => Promise<void>;
 }
 
 export function RemoveDirectoryDialog({
 	directory,
+	finalFocus,
 	onClose,
 	onRemove,
 }: RemoveDirectoryDialogProps) {
 	const submissionLockRef = useRef(false);
+
+	const cancelButtonRef = useRef<HTMLButtonElement>(null);
 
 	const [isRemoving, setIsRemoving] = useState(false);
 
@@ -40,6 +49,7 @@ export function RemoveDirectoryDialog({
 		}
 
 		submissionLockRef.current = true;
+
 		setIsRemoving(true);
 		setError(null);
 
@@ -62,15 +72,25 @@ export function RemoveDirectoryDialog({
 	return (
 		<AlertDialog
 			open
-			onOpenChange={(open) => {
-				if (!open && !submissionLockRef.current) {
-					onClose();
+			onOpenChange={(open, eventDetails) => {
+				if (open) {
+					return;
 				}
+
+				if (submissionLockRef.current) {
+					eventDetails.cancel();
+					return;
+				}
+
+				onClose();
 			}}
 		>
-			<AlertDialogContent>
+			<AlertDialogContent
+				initialFocus={cancelButtonRef}
+				finalFocus={finalFocus}
+			>
 				<AlertDialogHeader>
-					<div className="flex size-11 items-center justify-center rounded-xl bg-destructive/10 text-destructive">
+					<div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-destructive/10 text-destructive">
 						<AlertTriangle className="size-5" aria-hidden="true" />
 					</div>
 
@@ -82,8 +102,8 @@ export function RemoveDirectoryDialog({
 					</AlertDialogDescription>
 				</AlertDialogHeader>
 
-				<div className="space-y-3">
-					<div className="rounded-lg border border-border bg-background p-3">
+				<div className="min-w-0 space-y-3">
+					<div className="min-w-0 rounded-lg border border-border bg-background p-3">
 						<p className="wrap-anywhere font-mono text-xs text-muted-foreground">
 							{directory.path}
 						</p>
@@ -99,14 +119,29 @@ export function RemoveDirectoryDialog({
 					</p>
 
 					{error && (
-						<p role="alert" className="text-sm text-destructive">
+						<p role="alert" className="wrap-anywhere text-sm text-destructive">
 							{error}
 						</p>
+					)}
+
+					{isRemoving && (
+						<div
+							role="status"
+							className="flex items-center gap-2 text-xs text-muted-foreground"
+						>
+							<LoaderCircle
+								className="size-4 shrink-0 animate-spin motion-reduce:animate-none"
+								aria-hidden="true"
+							/>
+							Removing workspace registration...
+						</div>
 					)}
 				</div>
 
 				<AlertDialogFooter>
-					<AlertDialogCancel disabled={isRemoving}>Cancel</AlertDialogCancel>
+					<AlertDialogCancel ref={cancelButtonRef} disabled={isRemoving}>
+						Cancel
+					</AlertDialogCancel>
 
 					<AlertDialogAction
 						variant="destructive"

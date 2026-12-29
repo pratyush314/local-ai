@@ -1,32 +1,16 @@
 'use client';
 
+import { useMediaQuery } from '@/hooks/use-media-query';
+import { MEDIA_QUERIES } from '@/lib/layout/breakpoints';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 
-const DESKTOP_MEDIA_QUERY = '(min-width: 1280px)';
+const DESKTOP_MEDIA_QUERY = MEDIA_QUERIES.projectContext;
 
 const STORAGE_KEY = 'local-ai:project-context-open';
 
 const desktopPreferenceListeners = new Set<() => void>();
 
 let desktopPreferenceFallback = true;
-
-function subscribeToViewport(onChange: () => void) {
-	const mediaQuery = window.matchMedia(DESKTOP_MEDIA_QUERY);
-
-	mediaQuery.addEventListener('change', onChange);
-
-	return () => {
-		mediaQuery.removeEventListener('change', onChange);
-	};
-}
-
-function getViewportSnapshot(): boolean {
-	return window.matchMedia(DESKTOP_MEDIA_QUERY).matches;
-}
-
-function getServerViewportSnapshot(): boolean {
-	return false;
-}
 
 function getDesktopPreference(): boolean {
 	try {
@@ -84,11 +68,7 @@ function setDesktopPreference(open: boolean) {
 }
 
 export function useProjectContextPanel() {
-	const isDesktop = useSyncExternalStore(
-		subscribeToViewport,
-		getViewportSnapshot,
-		getServerViewportSnapshot,
-	);
+	const isDesktop = useMediaQuery(DESKTOP_MEDIA_QUERY);
 
 	const isDesktopOpen = useSyncExternalStore(
 		subscribeToDesktopPreference,

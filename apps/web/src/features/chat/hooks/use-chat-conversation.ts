@@ -1,18 +1,27 @@
 'use client';
 
-import { RefObject, useCallback, useEffect, useRef, useState } from 'react';
+import {
+	useCallback,
+	useEffect,
+	useRef,
+	useState,
+	type RefObject,
+} from 'react';
 
 import {
 	getConversation,
 	getConversationMessages,
 } from '@/features/conversations/lib/conversation-api';
 
-import type { ChatState } from '../types/chat.types';
 import { belongsToScope } from '@/features/conversations/lib/conversation-scope';
+
+import type { ChatState } from '../types/chat.types';
 
 interface UseChatConversationOptions {
 	conversationId: string | null;
+
 	projectId: string | null;
+
 	skipNextLoadRef: RefObject<string | null>;
 
 	setConversationData: (
@@ -21,24 +30,30 @@ interface UseChatConversationOptions {
 		messages: ChatState['messages'],
 	) => void;
 
-	setConversation: (conversationId: string | null) => void;
 	reset: () => void;
+
 	abortGeneration: () => void;
 }
 
 interface ConversationLoadError {
 	conversationId: string;
+
 	message: string;
+}
+
+interface ConversationIdentity {
+	conversationId: string | null;
+
+	projectId: string | null;
 }
 
 export function useChatConversation({
 	conversationId,
+	projectId,
+	skipNextLoadRef,
 	setConversationData,
-	setConversation,
 	reset,
 	abortGeneration,
-	skipNextLoadRef,
-	projectId,
 }: UseChatConversationOptions) {
 	const [loadError, setLoadError] = useState<ConversationLoadError | null>(
 		null,
@@ -46,47 +61,75 @@ export function useChatConversation({
 
 	const [isLoadingConversation, setIsLoadingConversation] = useState(false);
 
-	const loadedConversationIdRef = useRef<string | null>(null);
+	const [loadedIdentity, setLoadedIdentity] =
+		useState<ConversationIdentity | null>(null);
+
+	const loadedIdentityRef = useRef<ConversationIdentity | null>(null);
+
+	const markLoaded = useCallback((identity: ConversationIdentity | null) => {
+		loadedIdentityRef.current = identity;
+
+		setLoadedIdentity(identity);
+	}, []);
 
 	useEffect(() => {
-		const runIfConversationIdIsNull = () => {
-			setLoadError(null);
-			setIsLoadingConversation(false);
-			reset();
+		const identity: ConversationIdentity = {
+			conversationId,
+			projectId,
 		};
-		if (!conversationId) {
-			loadedConversationIdRef.current = null;
-			runIfConversationIdIsNull();
-			return;
-		}
 
-		/**
-		 * A new conversation was created through the chat stream.
-		 * Preserve the existing streaming state instead of fetching
-		 * and replacing it immediately.
-		 */
-		if (skipNextLoadRef.current === conversationId) {
+		const previousIdentity = loadedIdentityRef.current;
+
+		if (
+			conversationId &&
+			skipNextLoadRef.current === conversationId &&
+			previousIdentity?.projectId === projectId
+		) {
 			skipNextLoadRef.current = null;
 
-			loadedConversationIdRef.current = conversationId;
+			markLoaded(identity);
+
+			setLoadError(null);
+
+			setIsLoadingConversation(false);
 
 			return;
 		}
 
-		if (loadedConversationIdRef.current === conversationId) {
+		if (
+			previousIdentity &&
+			previousIdentity.conversationId === conversationId &&
+			previousIdentity.projectId === projectId
+		) {
+			return;
+		}
+
+		skipNextLoadRef.current = null;
+
+		abortGeneration();
+
+		markLoaded(null);
+
+		reset();
+
+		setLoadError(null);
+
+		if (!conversationId) {
+			// eslint-disable-next-line react-hooks/set-state-in-effect
+			markLoaded(identity);
+
+			setIsLoadingConversation(false);
+
 			return;
 		}
 
 		let cancelled = false;
 
-		abortGeneration();
-
 		setIsLoadingConversation(true);
-		setLoadError(null);
 
-		async function loadConversation(conversationId: string) {
+		async function loadConversation(id: string) {
 			try {
-				const conversation = await getConversation(conversationId);
+				const conversation = await getConversation(id);
 
 				if (cancelled) {
 					return;
@@ -99,13 +142,13 @@ export function useChatConversation({
 						: { type: 'project', projectId },
 				);
 
-				if (!isValidScope) {
+				if (conversation.id !== id || !isValidScope) {
 					throw new Error(
 						'This conversation does not belong to the current workspace.',
 					);
 				}
 
-				const messages = await getConversationMessages(conversationId);
+				const messages = await getConversationMessages(id);
 
 				if (cancelled) {
 					return;
@@ -120,23 +163,24 @@ export function useChatConversation({
 
 				setConversationData(conversation.id, conversation.title, chatMessages);
 
-				loadedConversationIdRef.current = conversation.id;
+				markLoaded(identity);
 			} catch (error) {
 				if (cancelled) {
 					return;
 				}
 
+				markLoaded(null);
+
+				reset();
+
 				setLoadError({
-					conversationId,
+					conversationId: id,
+
 					message:
 						error instanceof Error
 							? error.message
-							: 'Failed to load conversation',
+							: 'Failed to load conversation.',
 				});
-
-				loadedConversationIdRef.current = null;
-				setConversation(null);
-				reset();
 			} finally {
 				if (!cancelled) {
 					setIsLoadingConversation(false);
@@ -151,13 +195,19 @@ export function useChatConversation({
 		};
 	}, [
 		conversationId,
+		projectId,
+		skipNextLoadRef,
 		setConversationData,
-		setConversation,
 		reset,
 		abortGeneration,
-		skipNextLoadRef,
-		projectId,
+		markLoaded,
 	]);
+
+	const isConversationReady =
+		loadedIdentity !== null &&
+		loadedIdentity.conversationId === conversationId &&
+		loadedIdentity.projectId === projectId &&
+		!isLoadingConversation;
 
 	const clearLoadError = useCallback(() => {
 		setLoadError(null);
@@ -165,7 +215,11 @@ export function useChatConversation({
 
 	return {
 		isLoadingConversation,
+
+		isConversationReady,
+
 		loadError,
+
 		clearLoadError,
 	};
 }

@@ -1,4 +1,5 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
+
 import { Inter, JetBrains_Mono, Source_Serif_4 } from 'next/font/google';
 
 import '@/app/globals.css';
@@ -28,6 +29,13 @@ const codeFont = JetBrains_Mono({
 export const metadata: Metadata = {
 	title: 'Local AI',
 	description: 'A private, local-first AI assistant.',
+};
+
+export const viewport: Viewport = {
+	width: 'device-width',
+	initialScale: 1,
+	viewportFit: 'cover',
+	interactiveWidget: 'resizes-content',
 };
 
 export default function RootLayout({

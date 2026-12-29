@@ -2,8 +2,6 @@
 
 import { useCallback } from 'react';
 
-import type { ChatStreamEvent } from '@local-ai/contracts/chat';
-
 import {
 	continueChat,
 	editMessage as editChatMessage,
@@ -11,29 +9,40 @@ import {
 	startChat,
 } from '../lib/chat-api';
 
+import {
+	acceptChatSubmission,
+	rejectChatSubmission,
+} from '../lib/chat-submission';
+
+import type { ChatSubmissionResult } from '../types/chat-submission.types';
+
+import type { StartChatStreamOptions } from '../types/chat-stream.types';
+
 import type { ChatMessage, ChatState } from '../types/chat.types';
 
 interface ChatStateActions {
 	addOptimisticUserMessage: (content: string) => ChatMessage;
-	setGenerating: (isGenerating: boolean) => void;
+
 	truncateMessages: (messageCount: number) => void;
+
 	editMessageLocally: (messageId: string, content: string) => void;
-	cancelStreamingMessages: () => void;
 }
 
 interface ChatStreamActions {
-	startStream: (
-		stream: AsyncGenerator<ChatStreamEvent>,
-		activeConversationId: string | null,
-		pendingUserMessageId?: string,
-	) => Promise<void>;
+	startStream: (options: StartChatStreamOptions) => boolean;
+
 	stopGeneration: () => void;
+
+	isGenerationLocked: () => boolean;
 }
 
 interface UseChatActionsOptions {
 	state: ChatState;
+
 	stateActions: ChatStateActions;
+
 	streamActions: ChatStreamActions;
+
 	projectId?: string | null;
 }
 
@@ -44,36 +53,53 @@ export function useChatActions({
 	projectId,
 }: UseChatActionsOptions) {
 	const sendMessage = useCallback(
-		async (content: string) => {
+		(content: string): ChatSubmissionResult => {
 			const normalizedContent = content.trim();
 
-			if (!normalizedContent || state.isGenerating) {
-				return;
+			if (!normalizedContent) {
+				return rejectChatSubmission('empty-content');
 			}
 
-			const optimisticMessage =
-				stateActions.addOptimisticUserMessage(normalizedContent);
-
-			stateActions.setGenerating(true);
-
-			try {
-				const stream = state.conversationId
-					? continueChat(state.conversationId, {
-							content: normalizedContent,
-						})
-					: startChat({
-							content: normalizedContent,
-							...(projectId ? { projectId } : {}),
-						});
-
-				await streamActions.startStream(
-					stream,
-					state.conversationId,
-					optimisticMessage.id,
-				);
-			} catch {
-				stateActions.setGenerating(false);
+			if (state.isGenerating || streamActions.isGenerationLocked()) {
+				return rejectChatSubmission('generation-in-progress');
 			}
+
+			const conversationId = state.conversationId;
+
+			const accepted = streamActions.startStream({
+				activeConversationId: conversationId,
+
+				createStream: (signal) =>
+					conversationId
+						? continueChat(
+								conversationId,
+								{
+									content: normalizedContent,
+								},
+								signal,
+							)
+						: startChat(
+								{
+									content: normalizedContent,
+
+									...(projectId ? { projectId } : {}),
+								},
+								signal,
+							),
+
+				prepare: () => {
+					const optimisticMessage =
+						stateActions.addOptimisticUserMessage(normalizedContent);
+
+					return {
+						pendingUserMessageId: optimisticMessage.id,
+					};
+				},
+			});
+
+			return accepted
+				? acceptChatSubmission()
+				: rejectChatSubmission('submission-failed');
 		},
 		[
 			state.conversationId,
@@ -85,9 +111,15 @@ export function useChatActions({
 	);
 
 	const regenerateMessage = useCallback(
-		async (messageId: string) => {
-			if (state.isGenerating || !state.conversationId) {
-				return;
+		async (messageId: string): Promise<void> => {
+			if (state.isGenerating || streamActions.isGenerationLocked()) {
+				throw new Error('Another response is already being generated.');
+			}
+
+			const conversationId = state.conversationId;
+
+			if (!conversationId) {
+				throw new Error('The conversation is unavailable.');
 			}
 
 			const messageIndex = state.messages.findIndex(
@@ -95,25 +127,30 @@ export function useChatActions({
 			);
 
 			if (messageIndex < 1) {
-				return;
+				throw new Error('The selected response cannot be regenerated.');
 			}
 
 			const message = state.messages[messageIndex];
+
 			const precedingMessage = state.messages[messageIndex - 1];
 
 			if (message.role !== 'assistant' || precedingMessage.role !== 'user') {
-				return;
+				throw new Error('The selected response cannot be regenerated.');
 			}
 
-			stateActions.truncateMessages(messageIndex);
-			stateActions.setGenerating(true);
+			const accepted = streamActions.startStream({
+				activeConversationId: conversationId,
 
-			try {
-				const stream = regenerateChatMessage(state.conversationId, messageId);
+				createStream: (signal) =>
+					regenerateChatMessage(conversationId, messageId, signal),
 
-				await streamActions.startStream(stream, state.conversationId);
-			} catch {
-				stateActions.setGenerating(false);
+				prepare: () => {
+					stateActions.truncateMessages(messageIndex);
+				},
+			});
+
+			if (!accepted) {
+				throw new Error('Unable to start response regeneration.');
 			}
 		},
 		[
@@ -126,39 +163,49 @@ export function useChatActions({
 	);
 
 	const editMessage = useCallback(
-		async (messageId: string, content: string) => {
+		async (messageId: string, content: string): Promise<void> => {
 			const normalizedContent = content.trim();
 
-			if (!normalizedContent || state.isGenerating || !state.conversationId) {
-				return;
+			if (!normalizedContent) {
+				throw new Error('Message content cannot be empty.');
+			}
+
+			if (state.isGenerating || streamActions.isGenerationLocked()) {
+				throw new Error('Another response is already being generated.');
+			}
+
+			const conversationId = state.conversationId;
+
+			if (!conversationId) {
+				throw new Error('The conversation is unavailable.');
 			}
 
 			const message = state.messages.find((item) => item.id === messageId);
 
 			if (!message || message.role !== 'user') {
-				return;
+				throw new Error('The selected message cannot be edited.');
 			}
 
-			// Update the displayed message immediately.
-			stateActions.editMessageLocally(messageId, normalizedContent);
+			const accepted = streamActions.startStream({
+				activeConversationId: conversationId,
 
-			// Keep the global generation state active while the AI responds.
-			stateActions.setGenerating(true);
+				createStream: (signal) =>
+					editChatMessage(
+						conversationId,
+						messageId,
+						{
+							content: normalizedContent,
+						},
+						signal,
+					),
 
-			try {
-				const stream = editChatMessage(state.conversationId, messageId, {
-					content: normalizedContent,
-				});
+				prepare: () => {
+					stateActions.editMessageLocally(messageId, normalizedContent);
+				},
+			});
 
-				// Start consuming the stream in the background.
-				// Do not wait here for the assistant response to finish.
-				void streamActions
-					.startStream(stream, state.conversationId)
-					.catch(() => {
-						stateActions.setGenerating(false);
-					});
-			} catch {
-				stateActions.setGenerating(false);
+			if (!accepted) {
+				throw new Error('Unable to submit the edited message.');
 			}
 		},
 		[
@@ -170,16 +217,13 @@ export function useChatActions({
 		],
 	);
 
-	const stopGeneration = useCallback(() => {
-		streamActions.stopGeneration();
-		stateActions.cancelStreamingMessages();
-		stateActions.setGenerating(false);
-	}, [streamActions, stateActions]);
-
 	return {
 		sendMessage,
+
 		regenerateMessage,
+
 		editMessage,
-		stopGeneration,
+
+		stopGeneration: streamActions.stopGeneration,
 	};
 }
