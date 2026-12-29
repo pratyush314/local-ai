@@ -18,6 +18,13 @@ import { useChatActions } from './use-chat-actions';
 import { useChatConversation } from './use-chat-conversation';
 import { useChatState } from './use-chat-state';
 import { useChatStream } from './use-chat-stream';
+import {
+	getActiveConversationId,
+	getActiveProjectConversationId,
+	getActiveProjectId,
+	isChatRoute,
+} from '@/lib/navigation/route-matchers';
+import { migrateChatDraft } from '../stores/chat-draft.store';
 
 export interface UseChatOptions {
 	conversationId: string | null;
@@ -48,6 +55,40 @@ export function useChat({
 		skipNextLoadRef.current = id;
 	}, []);
 
+	const handleStreamConversationChange = useCallback(
+		(nextConversationId: string) => {
+			const pathname = window.location.pathname;
+
+			const scopeProjectId = projectId ?? null;
+
+			const isCurrentNewChat =
+				scopeProjectId === null
+					? isChatRoute(pathname) && getActiveConversationId(pathname) === null
+					: getActiveProjectId(pathname) === scopeProjectId &&
+						getActiveProjectConversationId(pathname) === null;
+
+			if (conversationId === null && isCurrentNewChat) {
+				migrateChatDraft(
+					{
+						projectId: scopeProjectId,
+						conversationId: null,
+					},
+					{
+						projectId: scopeProjectId,
+						conversationId: nextConversationId,
+					},
+				);
+			}
+
+			if (conversationId === null && !isCurrentNewChat) {
+				return;
+			}
+
+			onConversationChange(nextConversationId);
+		},
+		[conversationId, projectId, onConversationChange],
+	);
+
 	const streamHandlers = useMemo<ChatStreamProcessorHandlers>(
 		() => ({
 			setConversation: chatState.setConversation,
@@ -70,7 +111,7 @@ export function useChat({
 
 			setLoadError: setStreamError,
 
-			onConversationChange,
+			onConversationChange: handleStreamConversationChange,
 
 			onConversationUpdated,
 
@@ -86,7 +127,7 @@ export function useChat({
 			chatState.setMessageStatus,
 			chatState.failStreamingMessages,
 			chatState.cancelStreamingMessages,
-			onConversationChange,
+			handleStreamConversationChange,
 			onConversationUpdated,
 			setSkipNextLoad,
 		],

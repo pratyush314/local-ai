@@ -837,6 +837,10 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 				}
 				chat={
 					<ChatContent
+						draftIdentity={{
+							projectId,
+							conversationId: activeConversationId,
+						}}
 						conversationId={visibleConversationId}
 						variant="project"
 						messages={messages}

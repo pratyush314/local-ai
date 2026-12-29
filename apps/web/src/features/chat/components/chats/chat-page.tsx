@@ -24,6 +24,7 @@ export function ChatPage() {
 	const handleConversationCreated = useCallback(
 		(conversationId: string) => {
 			handleConversationChange(conversationId);
+
 			void invalidateConversations();
 		},
 		[handleConversationChange, invalidateConversations],
@@ -58,6 +59,10 @@ export function ChatPage() {
 			<ChatHeader title={title} />
 
 			<ChatContent
+				draftIdentity={{
+					projectId: null,
+					conversationId,
+				}}
 				isInteractionDisabled={!isConversationReady}
 				conversationId={conversationId}
 				variant="global"
