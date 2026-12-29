@@ -9,7 +9,11 @@ import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 
 import { CHAT_LAYOUT } from '../../constants/chat-layout';
+
 import { useAutosizeTextarea } from '../../hooks/use-autosize-textarea';
+
+import { useComposerMaxHeight } from '../../hooks/use-composer-max-height';
+
 import { StopGenerationButton } from '../buttons/stop-generation-button';
 
 interface ChatInputProps {
@@ -31,10 +35,12 @@ export function ChatInput({
 
 	const textareaRef = useRef<HTMLTextAreaElement>(null);
 
+	const maxHeight = useComposerMaxHeight();
+
 	useAutosizeTextarea({
 		ref: textareaRef,
 		value,
-		maxHeight: CHAT_LAYOUT.composerMaxHeight,
+		maxHeight,
 	});
 
 	const canSend =
@@ -103,7 +109,9 @@ export function ChatInput({
 						placeholder={placeholder}
 						aria-label={placeholder}
 						className={cn(
+							'block box-border',
 							'min-h-12 min-w-0 w-full resize-none',
+							'overflow-y-auto overscroll-contain',
 							'border-0 bg-transparent px-1 py-2',
 							'text-base leading-6 md:text-sm',
 							'outline-none ring-0 shadow-none',
@@ -113,7 +121,8 @@ export function ChatInput({
 							'placeholder:text-muted-foreground',
 						)}
 						style={{
-							maxHeight: CHAT_LAYOUT.composerMaxHeight,
+							minHeight: CHAT_LAYOUT.composerMinHeight,
+							maxHeight,
 						}}
 					/>
 				</div>
