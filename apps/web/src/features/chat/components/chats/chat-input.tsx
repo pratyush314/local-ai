@@ -15,9 +15,11 @@ import { useAutosizeTextarea } from '../../hooks/use-autosize-textarea';
 import { useComposerMaxHeight } from '../../hooks/use-composer-max-height';
 
 import { StopGenerationButton } from '../buttons/stop-generation-button';
+import { SubmitChatMessage } from '../../types/chat-submission.types';
+import { getChatSubmissionError } from '../../lib/chat-submission';
 
 interface ChatInputProps {
-	onSend?: (content: string) => void;
+	onSend?: SubmitChatMessage;
 	onStop?: () => void;
 	isGenerating?: boolean;
 	disabled?: boolean;
@@ -32,6 +34,8 @@ export function ChatInput({
 	placeholder = 'Message Local AI...',
 }: ChatInputProps) {
 	const [value, setValue] = useState('');
+
+	const [submissionError, setSubmissionError] = useState<string | null>(null);
 
 	const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -53,9 +57,21 @@ export function ChatInput({
 			return;
 		}
 
-		onSend(content);
+		setSubmissionError(null);
 
-		setValue('');
+		try {
+			const result = onSend(content);
+
+			if (!result.accepted) {
+				setSubmissionError(getChatSubmissionError(result.reason));
+
+				return;
+			}
+
+			setValue('');
+		} catch {
+			setSubmissionError(getChatSubmissionError('submission-failed'));
+		}
 	};
 
 	const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -102,7 +118,10 @@ export function ChatInput({
 					<Textarea
 						ref={textareaRef}
 						value={value}
-						onChange={(event) => setValue(event.target.value)}
+						onChange={(event) => {
+							setValue(event.target.value);
+							setSubmissionError(null);
+						}}
 						onKeyDown={handleKeyDown}
 						disabled={disabled}
 						rows={1}
@@ -191,6 +210,18 @@ export function ChatInput({
 					)}
 				</div>
 			</div>
+
+			{submissionError && (
+				<p
+					role="alert"
+					className="
+			mt-2 wrap-anywhere
+			text-xs text-destructive
+		"
+				>
+					{submissionError}
+				</p>
+			)}
 
 			<p
 				className="

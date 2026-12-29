@@ -2,93 +2,172 @@
 
 import { useCallback, useEffect, useRef } from 'react';
 
-import type { ChatStreamEvent } from '@local-ai/contracts/chat';
-
 import {
 	processChatStream,
 	type ChatStreamProcessorHandlers,
 } from '../lib/chat-stream';
 
+import type { StartChatStreamOptions } from '../types/chat-stream.types';
+
 interface UseChatStreamOptions {
 	handlers: ChatStreamProcessorHandlers;
 }
 
+interface ActiveChatRun {
+	id: number;
+
+	controller: AbortController;
+}
+
 export function useChatStream({ handlers }: UseChatStreamOptions) {
-	const abortControllerRef = useRef<AbortController | null>(null);
+	const activeRunRef = useRef<ActiveChatRun | null>(null);
+
 	const runIdRef = useRef(0);
 
+	const isGenerationLocked = useCallback(() => {
+		return activeRunRef.current !== null;
+	}, []);
+
+	const invalidateActiveRun = useCallback(() => {
+		const activeRun = activeRunRef.current;
+
+		runIdRef.current += 1;
+
+		activeRunRef.current = null;
+
+		activeRun?.controller.abort();
+	}, []);
+
 	const startStream = useCallback(
-		async (
-			stream: AsyncGenerator<ChatStreamEvent>,
-			activeConversationId: string | null,
-			pendingUserMessageId?: string,
-		): Promise<void> => {
-			// Invalidate and abort any previous stream.
-			abortControllerRef.current?.abort();
+		({
+			createStream,
+			activeConversationId,
+			prepare,
+		}: StartChatStreamOptions): boolean => {
+			if (activeRunRef.current !== null) {
+				return false;
+			}
 
 			const controller = new AbortController();
-			abortControllerRef.current = controller;
 
 			const runId = ++runIdRef.current;
 
-			// Clear the previous stream error before starting.
-			handlers.setLoadError(null);
+			activeRunRef.current = {
+				id: runId,
+				controller,
+			};
 
-			try {
-				await processChatStream({
-					stream,
-					controller,
-					runId,
-					activeConversationId,
-					currentRunId: () => runIdRef.current,
-					handlers,
-					pendingUserMessageId,
-				});
-			} catch (error) {
-				// Ignore errors caused by intentional cancellation.
-				if (controller.signal.aborted || runId !== runIdRef.current) {
+			let streamConversationId = activeConversationId;
+
+			const ownsRun = () =>
+				activeRunRef.current?.id === runId && runIdRef.current === runId;
+
+			const releaseRun = () => {
+				if (!ownsRun()) {
 					return;
 				}
 
-				handlers.failStreamingMessages();
+				activeRunRef.current = null;
+
 				handlers.setGenerating(false);
-				handlers.setLoadError({
-					conversationId: activeConversationId,
-					message:
-						error instanceof Error
-							? error.message
-							: 'An unexpected error occurred while streaming the response.',
-				});
-			} finally {
-				if (runId === runIdRef.current) {
-					abortControllerRef.current = null;
-				}
+			};
+
+			try {
+				const stream = createStream(controller.signal);
+
+				const preparation = prepare?.();
+
+				const pendingUserMessageId = preparation?.pendingUserMessageId;
+
+				handlers.setLoadError(null);
+
+				handlers.setGenerating(true);
+
+				const executeStream = async () => {
+					try {
+						await processChatStream({
+							stream,
+							controller,
+							runId,
+							activeConversationId,
+
+							currentRunId: () => runIdRef.current,
+
+							pendingUserMessageId,
+
+							handlers: {
+								...handlers,
+
+								setConversation: (conversationId) => {
+									streamConversationId = conversationId;
+
+									handlers.setConversation(conversationId);
+								},
+							},
+						});
+					} catch (error) {
+						if (controller.signal.aborted || !ownsRun()) {
+							return;
+						}
+
+						handlers.failStreamingMessages();
+
+						handlers.setLoadError({
+							conversationId: streamConversationId,
+
+							message:
+								error instanceof Error
+									? error.message
+									: 'An unexpected streaming error occurred.',
+						});
+					} finally {
+						releaseRun();
+					}
+				};
+
+				void executeStream();
+
+				return true;
+			} catch {
+				controller.abort();
+
+				releaseRun();
+
+				return false;
 			}
 		},
 		[handlers],
 	);
 
 	const stopGeneration = useCallback(() => {
-		// Invalidate the run before aborting it.
-		runIdRef.current += 1;
+		if (!activeRunRef.current) {
+			return;
+		}
 
-		abortControllerRef.current?.abort();
-		abortControllerRef.current = null;
-	}, []);
+		invalidateActiveRun();
+
+		handlers.cancelStreamingMessages();
+
+		handlers.setGenerating(false);
+	}, [invalidateActiveRun, handlers]);
+
+	const abortGeneration = useCallback(() => {
+		invalidateActiveRun();
+	}, [invalidateActiveRun]);
 
 	useEffect(() => {
 		return () => {
-			stopGeneration();
+			invalidateActiveRun();
 		};
-	}, [stopGeneration]);
-
-	const abortGeneration = useCallback(() => {
-		abortControllerRef.current?.abort();
-	}, []);
+	}, [invalidateActiveRun]);
 
 	return {
 		startStream,
+
 		stopGeneration,
+
 		abortGeneration,
+
+		isGenerationLocked,
 	};
 }

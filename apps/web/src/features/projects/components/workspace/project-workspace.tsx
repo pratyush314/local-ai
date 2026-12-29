@@ -40,6 +40,8 @@ import { useWorkspaceDirectoryManagement } from '../../hooks/use-workspace-direc
 import { RenameDirectoryDialog } from '../context/directories/rename-directory-dialog';
 import { RemoveDirectoryDialog } from '../context/directories/remove-directory-dialog';
 import { MEDIA_QUERIES } from '@/lib/layout/breakpoints';
+import { ChatSubmissionResult } from '@/features/chat/types/chat-submission.types';
+import { rejectChatSubmission } from '@/features/chat/lib/chat-submission';
 
 interface ProjectWorkspaceProps {
 	projectId: string;
@@ -196,6 +198,8 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 		stopGeneration,
 		editMessage,
 		regenerateMessage,
+		isConversationReady,
+		isGenerationLocked,
 	} = useChat({
 		conversationId: activeConversationId,
 		onConversationChange: handleConversationChange,
@@ -265,7 +269,10 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 		isWorkspaceDialogOpen;
 
 	const isChatInteractionDisabled =
-		isDeletingConversation || isWorkspaceBusy || isWorkspaceDialogOpen;
+		!isConversationReady ||
+		isDeletingConversation ||
+		isWorkspaceBusy ||
+		isWorkspaceDialogOpen;
 
 	const canAddDirectory =
 		hasDirectoriesData &&
@@ -336,18 +343,24 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 	// ---------------------------------------------------------
 
 	const handleNewChat = useCallback(() => {
-		if (isGenerating || isInteractionLocked()) {
+		if (isGenerating || isGenerationLocked() || isInteractionLocked()) {
 			return;
 		}
 
 		startNewChat();
 
 		closeMobileContext();
-	}, [isGenerating, isInteractionLocked, startNewChat, closeMobileContext]);
+	}, [
+		isGenerating,
+		isGenerationLocked,
+		isInteractionLocked,
+		startNewChat,
+		closeMobileContext,
+	]);
 
 	const handleSelectConversation = useCallback(
 		(conversationId: string) => {
-			if (isGenerating || isInteractionLocked()) {
+			if (isGenerating || isGenerationLocked() || isInteractionLocked()) {
 				return;
 			}
 
@@ -359,16 +372,21 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 		},
 		[
 			isGenerating,
+			isGenerationLocked,
 			isInteractionLocked,
 			activeConversationId,
-			selectConversation,
 			closeMobileContext,
+			selectConversation,
 		],
 	);
 
 	const handleDeleteConversation = useCallback(
 		async (conversationId: string) => {
-			if (isWorkspaceOperationLocked() || isWorkspaceDialogOpen) {
+			if (
+				isWorkspaceOperationLocked() ||
+				isGenerationLocked() ||
+				isWorkspaceDialogOpen
+			) {
 				throw new Error('Wait for the workspace operation to finish.');
 			}
 
@@ -422,6 +440,7 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 		},
 		[
 			isWorkspaceOperationLocked,
+			isGenerationLocked,
 			isWorkspaceDialogOpen,
 			isGenerating,
 			conversations,
@@ -437,12 +456,12 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 	// ---------------------------------------------------------
 
 	const handleOpenAddDirectory = useCallback(() => {
-		if (!canAddDirectory || isInteractionLocked()) {
+		if (!canAddDirectory || isGenerationLocked() || isInteractionLocked()) {
 			return;
 		}
 
 		setIsAddDirectoryDialogOpen(true);
-	}, [canAddDirectory, isInteractionLocked]);
+	}, [canAddDirectory, isGenerationLocked, isInteractionLocked]);
 
 	const handleCloseAddDirectory = useCallback(() => {
 		if (isRegistrationLocked()) {
@@ -632,12 +651,12 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 	// ---------------------------------------------------------
 
 	const handleSendMessage = useCallback(
-		(content: string) => {
+		(content: string): ChatSubmissionResult => {
 			if (isInteractionLocked()) {
-				return;
+				return rejectChatSubmission('workspace-busy');
 			}
 
-			void sendMessage(content);
+			return sendMessage(content);
 		},
 		[isInteractionLocked, sendMessage],
 	);

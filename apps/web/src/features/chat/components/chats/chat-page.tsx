@@ -40,6 +40,7 @@ export function ChatPage() {
 		stopGeneration,
 		editMessage,
 		regenerateMessage,
+		isConversationReady,
 	} = useChat({
 		conversationId,
 		onConversationChange: handleConversationCreated,
@@ -57,6 +58,7 @@ export function ChatPage() {
 			<ChatHeader title={title} />
 
 			<ChatContent
+				isInteractionDisabled={!isConversationReady}
 				conversationId={conversationId}
 				variant="global"
 				messages={messages}
