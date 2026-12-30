@@ -12,13 +12,15 @@ import type {
 	UpdateProjectInput,
 } from '@local-ai/contracts/project';
 
+import { clearProjectDrafts } from '@/features/chat/stores/chat-draft.store';
+
+import { conversationKeys } from '@/features/conversations/queries/conversation.keys';
+
 import {
 	createProject,
 	updateProject,
 	deleteProject,
 } from '../lib/project-api';
-
-import { conversationKeys } from '@/features/conversations/queries/conversation.keys';
 
 import { projectKeys } from './project.keys';
 import { workspaceKeys } from './workspace.keys';
@@ -97,6 +99,10 @@ export function useDeleteProjectMutation() {
 		mutationFn: (projectId: string) => deleteProject(projectId),
 
 		onSuccess: async (_, projectId) => {
+			// Remove all existing-conversation and new-chat
+			// drafts belonging to the deleted project.
+			clearProjectDrafts(projectId);
+
 			await queryClient.cancelQueries({
 				queryKey: projectKeys.list(),
 				exact: true,

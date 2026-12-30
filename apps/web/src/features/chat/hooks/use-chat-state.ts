@@ -6,15 +6,22 @@ import { MESSAGE_STATUS } from '@local-ai/constants/chat';
 
 import type { ChatMessage, ChatState } from '../types/chat.types';
 
-const initialState: ChatState = {
+interface ChatViewState extends ChatState {
+	messageListVersion: number;
+	submissionVersion: number;
+}
+
+const initialState: ChatViewState = {
 	conversationId: null,
 	messages: [],
 	title: 'New conversation',
 	isGenerating: false,
+	messageListVersion: 0,
+	submissionVersion: 0,
 };
 
 export function useChatState() {
-	const [state, setState] = useState<ChatState>(initialState);
+	const [state, setState] = useState<ChatViewState>(initialState);
 
 	const setConversation = useCallback((conversationId: string | null) => {
 		setState((current) => ({
@@ -25,12 +32,16 @@ export function useChatState() {
 
 	const setConversationData = useCallback(
 		(conversationId: string, title: string, messages: ChatMessage[]) => {
-			setState({
+			setState((current) => ({
 				conversationId,
 				title,
 				messages,
 				isGenerating: false,
-			});
+
+				messageListVersion: current.messageListVersion + 1,
+
+				submissionVersion: current.submissionVersion,
+			}));
 		},
 		[],
 	);
@@ -70,6 +81,14 @@ export function useChatState() {
 		}));
 
 		return message;
+	}, []);
+
+	const notifyMessageSubmitted = useCallback(() => {
+		setState((current) => ({
+			...current,
+
+			submissionVersion: current.submissionVersion + 1,
+		}));
 	}, []);
 
 	const replaceMessageId = useCallback(
@@ -216,7 +235,13 @@ export function useChatState() {
 	}, []);
 
 	const reset = useCallback(() => {
-		setState(initialState);
+		setState((current) => ({
+			...initialState,
+
+			messageListVersion: current.messageListVersion + 1,
+
+			submissionVersion: current.submissionVersion,
+		}));
 	}, []);
 
 	return {
@@ -228,6 +253,7 @@ export function useChatState() {
 		cancelStreamingMessages,
 		addMessage,
 		addOptimisticUserMessage,
+		notifyMessageSubmitted,
 		replaceMessageId,
 		updateMessage,
 		editMessageLocally,

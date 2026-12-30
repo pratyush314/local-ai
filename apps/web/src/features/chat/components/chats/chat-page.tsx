@@ -42,9 +42,13 @@ export function ChatPage() {
 		editMessage,
 		regenerateMessage,
 		isConversationReady,
+		messageListVersion,
+		submissionVersion,
 	} = useChat({
 		conversationId,
+
 		onConversationChange: handleConversationCreated,
+
 		onConversationUpdated: handleConversationUpdated,
 	});
 
@@ -63,12 +67,14 @@ export function ChatPage() {
 					projectId: null,
 					conversationId,
 				}}
-				isInteractionDisabled={!isConversationReady}
 				conversationId={conversationId}
+				messageListVersion={messageListVersion}
+				submissionVersion={submissionVersion}
 				variant="global"
 				messages={messages}
 				isGenerating={isGenerating}
 				isLoadingConversation={isLoadingConversation}
+				isInteractionDisabled={!isConversationReady}
 				loadError={loadError}
 				clearLoadError={clearLoadError}
 				sendMessage={sendMessage}

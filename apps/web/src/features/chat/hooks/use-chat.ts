@@ -196,6 +196,12 @@ export function useChat({
 	const doesConversationMatch =
 		chatState.state.conversationId === conversationId;
 
+	const isCreatingConversation =
+		conversationId === null &&
+		chatState.state.conversationId !== null &&
+		chatState.state.isGenerating &&
+		conversation.isConversationReady;
+
 	const isConversationReady =
 		conversation.isConversationReady && doesConversationMatch;
 
@@ -221,6 +227,8 @@ export function useChat({
 			isConversationReady,
 		]);
 
+	const notifyMessageSubmitted = chatState.notifyMessageSubmitted;
+
 	const sendMessage = useCallback(
 		(content: string): ChatSubmissionResult => {
 			const reason = getActionRejectionReason();
@@ -229,9 +237,15 @@ export function useChat({
 				return rejectChatSubmission(reason);
 			}
 
-			return executeSendMessage(content);
+			const result = executeSendMessage(content);
+
+			if (result.accepted) {
+				notifyMessageSubmitted();
+			}
+
+			return result;
 		},
-		[executeSendMessage, getActionRejectionReason],
+		[executeSendMessage, getActionRejectionReason, notifyMessageSubmitted],
 	);
 
 	const editMessage = useCallback(
@@ -259,19 +273,17 @@ export function useChat({
 		},
 		[executeRegenerateMessage, getActionRejectionReason],
 	);
-	const visibleState = doesConversationMatch
-		? chatState.state
-		: {
-				...chatState.state,
 
-				conversationId,
-
-				messages: [],
-
-				title: 'New conversation',
-
-				isGenerating: false,
-			};
+	const visibleState =
+		doesConversationMatch || isCreatingConversation
+			? chatState.state
+			: {
+					...chatState.state,
+					conversationId,
+					messages: [],
+					title: 'New conversation',
+					isGenerating: false,
+				};
 
 	const visibleStreamError =
 		streamError?.conversationId === conversationId ? streamError : null;
@@ -292,6 +304,10 @@ export function useChat({
 		title: visibleState.title,
 
 		isGenerating: visibleState.isGenerating,
+
+		messageListVersion: chatState.state.messageListVersion,
+
+		submissionVersion: chatState.state.submissionVersion,
 
 		isGenerationLocked: chatStream.isGenerationLocked,
 

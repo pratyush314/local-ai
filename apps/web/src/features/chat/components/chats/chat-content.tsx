@@ -17,6 +17,10 @@ interface ChatContentProps {
 
 	variant?: 'global' | 'project';
 
+	messageListVersion: number;
+
+	submissionVersion: number;
+
 	messages: Parameters<typeof MessageList>[0]['messages'];
 
 	isGenerating: boolean;
@@ -37,6 +41,8 @@ export function ChatContent({
 	conversationId,
 	draftIdentity,
 	variant = 'global',
+	messageListVersion,
+	submissionVersion,
 	messages,
 	isGenerating,
 	isLoadingConversation,
@@ -90,10 +96,11 @@ export function ChatContent({
 				<ChatEmptyState variant={variant} />
 			) : (
 				<MessageList
-					key={conversationId ?? 'new-conversation'}
-					isGenerating={isGenerating}
-					isInteractionDisabled={areInteractionsDisabled}
+					key={messageListVersion}
 					messages={messages}
+					isGenerating={isGenerating}
+					isInteractionDisabled={isInteractionDisabled}
+					submissionVersion={submissionVersion}
 					onEditMessage={editMessage}
 					onRegenerateMessage={regenerateMessage}
 				/>
