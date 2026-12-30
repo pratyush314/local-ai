@@ -200,10 +200,15 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 		regenerateMessage,
 		isConversationReady,
 		isGenerationLocked,
+		messageListVersion,
+		submissionVersion,
 	} = useChat({
 		conversationId: activeConversationId,
+
 		onConversationChange: handleConversationChange,
+
 		onConversationUpdated: handleConversationUpdated,
+
 		projectId,
 	});
 
@@ -842,6 +847,8 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 							conversationId: activeConversationId,
 						}}
 						conversationId={visibleConversationId}
+						messageListVersion={messageListVersion}
+						submissionVersion={submissionVersion}
 						variant="project"
 						messages={messages}
 						isGenerating={isGenerating}
